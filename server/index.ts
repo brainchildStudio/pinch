@@ -1,0 +1,132 @@
+// 로컬 브리지. 화면(5173)이 부르면 claude -p / codex exec 를 띄우고, 새 아이콘은 Blender 헤드리스로 만든다.
+// 실행: pnpm bridge   (기본 포트 8787, 이 PC 안에서만 받는다)
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { AGENTS, askAgent, isInstalled, run, type AgentId } from "./agents.ts";
+import { iconPrompt, scenePrompt, type AssetBrief } from "./prompts.ts";
+import { extractJson } from "../src/lib/actions.ts";
+import { validateIcon } from "../src/lib/dsl.ts";
+import type { SceneState } from "../src/lib/scene.ts";
+
+const PORT = Number(process.env.BRIDGE_PORT ?? 8787);
+const HARNESS = process.env.HARNESS ?? join(homedir(), "Works_jiyu/lab/ai-design-harness");
+const BLENDER = process.env.BLENDER ?? "/opt/homebrew/bin/blender";
+const root = resolve(import.meta.dirname, "..");
+const genDir = join(root, "public/models/generated");
+const genIndex = join(genDir, "index.json");
+
+type Job = { id: string; kind: "scene" | "icon"; status: "running" | "done" | "error"; stage: string; result?: unknown; error?: string; startedAt: number };
+const jobs = new Map<string, Job>();
+let seq = 0;
+
+function startJob(kind: Job["kind"], work: (setStage: (s: string) => void) => Promise<unknown>): Job {
+  const job: Job = { id: `j${++seq}`, kind, status: "running", stage: "시작", startedAt: Date.now() };
+  jobs.set(job.id, job);
+  work((s) => (job.stage = s))
+    .then((result) => {
+      job.result = result;
+      job.status = "done";
+      job.stage = "끝";
+    })
+    .catch((e: unknown) => {
+      job.status = "error";
+      job.error = e instanceof Error ? e.message : String(e);
+    });
+  return job;
+}
+
+const readGenerated = (): { id: string; name: string }[] => (existsSync(genIndex) ? JSON.parse(readFileSync(genIndex, "utf8")) : []);
+
+async function sceneJob(body: { agent: AgentId; state: SceneState; assets: AssetBrief[]; prompt: string }, setStage: (s: string) => void) {
+  setStage(`${body.agent} 에게 묻는 중`);
+  const raw = await askAgent(body.agent, scenePrompt(body.state, body.assets, body.prompt));
+  return { raw };
+}
+
+async function iconJob(body: { agent: AgentId; prompt: string; existingIds: string[] }, setStage: (s: string) => void) {
+  setStage(`${body.agent} 가 아이콘 정의를 쓰는 중`);
+  const raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds));
+  setStage("정의 검사 중");
+  const def = extractJson(raw) as Record<string, unknown>;
+  const problems = validateIcon(def);
+  if (problems.length) throw new Error(`아이콘 정의가 규칙에 맞지 않아요: ${problems.join(" / ")}`);
+  let id = def.id as string;
+  const taken = new Set([...body.existingIds, ...readGenerated().map((g) => g.id)]);
+  for (let n = 2; taken.has(id); n++) id = `${def.id}-${n}`;
+  def.id = id;
+
+  setStage("Blender 로 만드는 중");
+  mkdirSync(genDir, { recursive: true });
+  const defPath = join(genDir, `${id}.json`);
+  writeFileSync(defPath, JSON.stringify(def, null, 2));
+  const r = await run(
+    BLENDER,
+    ["-b", "--python", join(root, "scripts/blender_export.py"), "--", "--harness", HARNESS, "--icon", defPath, "--out", genDir, "--name", id, "--finishes", "clay", "gloss", "glass", "--thumb", join(genDir, `${id}.png`)],
+    { timeoutMs: 240_000 },
+  );
+  if (r.code !== 0 || !r.stdout.includes("CLAYEXPORT")) throw new Error(`Blender 실패: ${(r.stderr || r.stdout).trim().slice(-400)}`);
+
+  setStage("목록에 넣는 중");
+  const entry = {
+    id,
+    name: def.name as string,
+    files: { clay: `/models/generated/${id}.glb`, gloss: `/models/generated/${id}-gloss.glb`, glass: `/models/generated/${id}-glass.glb` },
+    thumb: `/models/generated/${id}.png`,
+  };
+  writeFileSync(genIndex, JSON.stringify([...readGenerated(), entry], null, 2));
+  return { asset: entry };
+}
+
+function send(res: ServerResponse, code: number, body: unknown) {
+  res.writeHead(code, { "content-type": "application/json; charset=utf-8" });
+  res.end(JSON.stringify(body));
+}
+
+const readBody = (req: IncomingMessage): Promise<unknown> =>
+  new Promise((ok, fail) => {
+    let s = "";
+    req.on("data", (d) => (s += d));
+    req.on("end", () => {
+      try {
+        ok(s ? JSON.parse(s) : {});
+      } catch {
+        fail(new Error("본문이 JSON 이 아니에요"));
+      }
+    });
+  });
+
+createServer(async (req, res) => {
+  // 이 PC 의 화면(localhost)만 허용한다.
+  const origin = req.headers.origin ?? "";
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+    res.setHeader("access-control-allow-origin", origin);
+    res.setHeader("access-control-allow-headers", "content-type");
+  }
+  if (req.method === "OPTIONS") return void res.writeHead(204).end();
+  const url = new URL(req.url ?? "/", "http://localhost");
+  try {
+    if (req.method === "GET" && url.pathname === "/api/health") {
+      const [claude, codex] = await Promise.all([isInstalled("claude"), isInstalled("codex")]);
+      return send(res, 200, { ok: true, agents: { claude, codex }, blender: existsSync(BLENDER), harness: existsSync(join(HARNESS, "tools/clay/blender/clay_build.py")) });
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/api/jobs/")) {
+      const job = jobs.get(url.pathname.slice("/api/jobs/".length));
+      return job ? send(res, 200, job) : send(res, 404, { error: "없는 작업이에요" });
+    }
+    if (req.method === "POST" && (url.pathname === "/api/scene" || url.pathname === "/api/icon")) {
+      const body = (await readBody(req)) as { agent?: AgentId; prompt?: string };
+      if (!body.agent || !AGENTS.includes(body.agent)) return send(res, 400, { error: "agent 는 claude 또는 codex 여야 해요" });
+      if (typeof body.prompt !== "string" || !body.prompt.trim()) return send(res, 400, { error: "prompt 가 비었어요" });
+      const job =
+        url.pathname === "/api/scene"
+          ? startJob("scene", (s) => sceneJob(body as Parameters<typeof sceneJob>[0], s))
+          : startJob("icon", (s) => iconJob({ ...(body as Parameters<typeof iconJob>[0]), existingIds: (body as { existingIds?: string[] }).existingIds ?? [] }, s));
+      return send(res, 202, { id: job.id });
+    }
+    send(res, 404, { error: "없는 주소예요" });
+  } catch (e) {
+    send(res, 500, { error: e instanceof Error ? e.message : String(e) });
+  }
+}).listen(PORT, "127.0.0.1", () => console.log(`브리지가 http://127.0.0.1:${PORT} 에서 기다려요`));

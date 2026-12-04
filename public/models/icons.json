@@ -1,0 +1,122 @@
+[
+  {
+    "id": "bell",
+    "name": "알림 종",
+    "files": {
+      "clay": "/models/icons/bell.glb",
+      "gloss": "/models/icons/bell-gloss.glb",
+      "glass": "/models/icons/bell-glass.glb"
+    },
+    "thumb": "/thumbs/bell.png"
+  },
+  {
+    "id": "card",
+    "name": "카드",
+    "files": {
+      "clay": "/models/icons/card.glb",
+      "gloss": "/models/icons/card-gloss.glb",
+      "glass": "/models/icons/card-glass.glb"
+    },
+    "thumb": "/thumbs/card.png"
+  },
+  {
+    "id": "chart",
+    "name": "차트 막대",
+    "files": {
+      "clay": "/models/icons/chart.glb",
+      "gloss": "/models/icons/chart-gloss.glb",
+      "glass": "/models/icons/chart-glass.glb"
+    },
+    "thumb": "/thumbs/chart.png"
+  },
+  {
+    "id": "coin",
+    "name": "동전",
+    "files": {
+      "clay": "/models/icons/coin.glb",
+      "gloss": "/models/icons/coin-gloss.glb",
+      "glass": "/models/icons/coin-glass.glb"
+    },
+    "thumb": "/thumbs/coin.png"
+  },
+  {
+    "id": "gift",
+    "name": "선물",
+    "files": {
+      "clay": "/models/icons/gift.glb",
+      "gloss": "/models/icons/gift-gloss.glb",
+      "glass": "/models/icons/gift-glass.glb"
+    },
+    "thumb": "/thumbs/gift.png"
+  },
+  {
+    "id": "home",
+    "name": "집",
+    "files": {
+      "clay": "/models/icons/home.glb",
+      "gloss": "/models/icons/home-gloss.glb",
+      "glass": "/models/icons/home-glass.glb"
+    },
+    "thumb": "/thumbs/home.png"
+  },
+  {
+    "id": "lock",
+    "name": "자물쇠",
+    "files": {
+      "clay": "/models/icons/lock.glb",
+      "gloss": "/models/icons/lock-gloss.glb",
+      "glass": "/models/icons/lock-glass.glb"
+    },
+    "thumb": "/thumbs/lock.png"
+  },
+  {
+    "id": "piggy",
+    "name": "돼지 저금통",
+    "files": {
+      "clay": "/models/icons/piggy.glb",
+      "gloss": "/models/icons/piggy-gloss.glb",
+      "glass": "/models/icons/piggy-glass.glb"
+    },
+    "thumb": "/thumbs/piggy.png"
+  },
+  {
+    "id": "receipt",
+    "name": "영수증",
+    "files": {
+      "clay": "/models/icons/receipt.glb",
+      "gloss": "/models/icons/receipt-gloss.glb",
+      "glass": "/models/icons/receipt-glass.glb"
+    },
+    "thumb": "/thumbs/receipt.png"
+  },
+  {
+    "id": "send",
+    "name": "송금 화살표",
+    "files": {
+      "clay": "/models/icons/send.glb",
+      "gloss": "/models/icons/send-gloss.glb",
+      "glass": "/models/icons/send-glass.glb"
+    },
+    "thumb": "/thumbs/send.png"
+  },
+  {
+    "id": "shield",
+    "name": "방패와 체크",
+    "files": {
+      "clay": "/models/icons/shield.glb",
+      "gloss": "/models/icons/shield-gloss.glb",
+      "glass": "/models/icons/shield-glass.glb"
+    },
+    "thumb": "/thumbs/shield.png"
+  },
+  {
+    "id": "wallet",
+    "name": "지갑",
+    "files": {
+      "clay": "/models/icons/wallet.glb",
+      "gloss": "/models/icons/wallet-gloss.glb",
+      "glass": "/models/icons/wallet-glass.glb"
+    },
+    "thumb": "/thumbs/wallet.png"
+  }
+]

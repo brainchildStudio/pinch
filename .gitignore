@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.*
+.omc/
+.DS_Store
+.bridge/
+public/models/generated/*
+!public/models/generated/.gitkeep
+docs/shots/_tmp

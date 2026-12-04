@@ -1,0 +1,38 @@
+// 하네스의 클레이 아이콘 12개를 결별 .glb 와 썸네일로 내보낸다. 결과는 public/models/icons/ 와 public/models/icons.json.
+// 사용: pnpm icons   (HARNESS 환경변수로 하네스 위치를 바꿀 수 있다)
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+const HARNESS = process.env.HARNESS ?? join(homedir(), "Works_jiyu/lab/ai-design-harness");
+const BLENDER = process.env.BLENDER ?? "/opt/homebrew/bin/blender";
+const root = resolve(import.meta.dirname, "..");
+const iconDir = join(HARNESS, "tools/clay/icons");
+const out = join(root, "public/models/icons");
+const thumbs = join(root, "public/thumbs");
+mkdirSync(out, { recursive: true });
+mkdirSync(thumbs, { recursive: true });
+
+const files = readdirSync(iconDir).filter((f) => f.endsWith(".json")).sort();
+const manifest = [];
+for (const f of files) {
+  const def = JSON.parse(readFileSync(join(iconDir, f), "utf8")) as { id: string; name: string };
+  const r = spawnSync(
+    BLENDER,
+    ["-b", "--python", join(root, "scripts/blender_export.py"), "--", "--harness", HARNESS, "--icon", join(iconDir, f), "--out", out, "--name", def.id, "--finishes", "clay", "gloss", "glass", "--thumb", join(thumbs, `${def.id}.png`)],
+    { encoding: "utf8" },
+  );
+  if (r.status !== 0 || !r.stdout.includes("CLAYEXPORT")) {
+    console.error(r.stdout.slice(-2000), r.stderr.slice(-2000));
+    throw new Error(`${def.id} 내보내기 실패`);
+  }
+  manifest.push({
+    id: def.id,
+    name: def.name,
+    files: { clay: `/models/icons/${def.id}.glb`, gloss: `/models/icons/${def.id}-gloss.glb`, glass: `/models/icons/${def.id}-glass.glb` },
+    thumb: `/thumbs/${def.id}.png`,
+  });
+  console.log("내보냄", def.id);
+}
+writeFileSync(join(root, "public/models/icons.json"), JSON.stringify(manifest, null, 2) + "\n");
