@@ -229,7 +229,13 @@ export default function App() {
         </button>
       </header>
       <div className="main">
-        <LeftPanel assets={assets} current={state.assetId} onSelect={(id) => onChange({ assetId: id })} checked={checked} onChecked={setChecked} />
+        <LeftPanel assets={assets} current={state.assetId} onSelect={(id) => onChange({ assetId: id })}
+          onDeleted={(id) => {
+            setAssets((l) => l.filter((a) => a.id !== id));
+            setChecked((c) => c.filter((x) => x !== id));
+            if (state.assetId === id) onChange({ assetId: "boomchi" });
+          }}
+          checked={checked} onChecked={setChecked} />
         <div style={{ position: "relative", minWidth: 0, minHeight: 0, display: "grid" }}>
           <Viewport state={viewState} url={url} handleRef={handleRef} loadedRef={loadedRef} onChange={onChange} guide={guide} finish={charFinish} anim={override ? { clip: null, time: 0, playing: false } : anim} onClips={setClips} onAnimTime={onAnimTime} />
           <div className="hud">
