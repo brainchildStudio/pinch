@@ -28,9 +28,9 @@ node scripts/shots.ts main   # 헤드리스 캡처와 PNG 알파 확인 (dev 서
 |---|---|
 | `src/lib/scene.ts` | 장면 상태, 프리셋, 한계값, 파일명 |
 | `src/lib/actions.ts` | AI 동작 스키마, 파서, 적용 (순수 함수) |
-| `src/lib/dsl.ts` | 새 아이콘 정의 검사 (hex 금지, 색 역할만) |
+| `src/lib/dsl.ts` | 새 아이콘 정의 검사 (hex 금지, 색 역할만)와 모양 점검 |
 | `src/components/` | 뷰포트(three), 자산 목록, 속성 패널, AI 패널 |
-| `server/` | 브리지(`index.ts`), 에이전트 실행(`agents.ts`), 프롬프트(`prompts.ts`) |
+| `server/` | 브리지(`index.ts`), 에이전트 실행(`agents.ts`), 프롬프트(`prompts.ts`), 생성 아이콘 삭제(`generated.ts`) |
 | `scripts/export-icons.ts` | 하네스 아이콘 12개를 결별 .glb 로 내보냄 (`pnpm icons`) |
 | `scripts/blender_export.py` | 하네스 `clay_build.py` 를 exec 로 불러 .glb 생성. 하네스는 읽기만 함 |
 | `scripts/make-thumbs.ts` | 캐릭터 썸네일 (`pnpm thumbs`) |

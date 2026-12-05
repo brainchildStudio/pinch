@@ -38,3 +38,9 @@ export const startScene = (agent: AgentId, state: SceneState, assets: Asset[], p
   post("/api/scene", { agent, state, assets: assets.map((a) => ({ id: a.id, name: a.name })), prompt });
 
 export const startIcon = (agent: AgentId, prompt: string, existingIds: string[]) => post("/api/icon", { agent, prompt, existingIds });
+
+/** AI 로 만든 아이콘 하나를 지운다(파일과 목록 항목). 생성물만 지워진다. */
+export async function deleteGenerated(id: string): Promise<void> {
+  const res = await fetch(`${BRIDGE}/api/generated/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `브리지 응답 ${res.status}`);
+}

@@ -1,13 +1,14 @@
 // 로컬 브리지. 화면(5173)이 부르면 claude -p / codex exec 를 띄우고, 새 아이콘은 Blender 헤드리스로 만든다.
 // 실행: pnpm bridge   (기본 포트 8787, 이 PC 안에서만 받는다)
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENTS, askAgent, isInstalled, run, type AgentId } from "./agents.ts";
 import { iconPrompt, scenePrompt, type AssetBrief } from "./prompts.ts";
 import { extractJson } from "../src/lib/actions.ts";
-import { validateIcon } from "../src/lib/dsl.ts";
+import { checkQuality, validateIcon } from "../src/lib/dsl.ts";
+import { readGenerated, removeGenerated } from "./generated.ts";
 import type { SceneState } from "../src/lib/scene.ts";
 
 const PORT = Number(process.env.BRIDGE_PORT ?? 8787);
@@ -37,7 +38,6 @@ function startJob(kind: Job["kind"], work: (setStage: (s: string) => void) => Pr
   return job;
 }
 
-const readGenerated = (): { id: string; name: string }[] => (existsSync(genIndex) ? JSON.parse(readFileSync(genIndex, "utf8")) : []);
 
 async function sceneJob(body: { agent: AgentId; state: SceneState; assets: AssetBrief[]; prompt: string }, setStage: (s: string) => void) {
   setStage(`${body.agent} 에게 묻는 중`);
@@ -47,13 +47,36 @@ async function sceneJob(body: { agent: AgentId; state: SceneState; assets: Asset
 
 async function iconJob(body: { agent: AgentId; prompt: string; existingIds: string[] }, setStage: (s: string) => void) {
   setStage(`${body.agent} 가 아이콘 정의를 쓰는 중`);
-  const raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds));
+  // 규칙 검사와 모양 점검. 걸리면 이유를 붙여 에이전트에게 한 번만 다시 시킨다.
+  const judge = (raw: string): { def?: Record<string, unknown>; problems: string[] } => {
+    let def: Record<string, unknown>;
+    try {
+      def = extractJson(raw) as Record<string, unknown>;
+    } catch (e) {
+      return { problems: [`JSON 을 읽지 못했어요: ${e instanceof Error ? e.message : String(e)}`] };
+    }
+    const rules = validateIcon(def);
+    return { def, problems: rules.length ? rules : checkQuality(def) };
+  };
+  let raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds));
   setStage("정의 검사 중");
-  const def = extractJson(raw) as Record<string, unknown>;
-  const problems = validateIcon(def);
-  if (problems.length) throw new Error(`아이콘 정의가 규칙에 맞지 않아요: ${problems.join(" / ")}`);
+  let verdict = judge(raw);
+  const notes: string[] = [];
+  if (verdict.problems.length) {
+    notes.push(`첫 정의가 점검에 걸려 다시 씀: ${verdict.problems.join(" / ")}`);
+    setStage(`${body.agent} 가 점검 결과를 보고 다시 쓰는 중`);
+    raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds, { previous: raw.trim().slice(0, 6000), problems: verdict.problems }));
+    setStage("정의 다시 검사 중");
+    verdict = judge(raw);
+  }
+  const def = verdict.def;
+  const rules = def ? validateIcon(def) : verdict.problems;
+  if (!def || rules.length) throw new Error(`아이콘 정의가 규칙에 맞지 않아요: ${rules.join(" / ")}`);
+  if (verdict.problems.length) notes.push(`다시 써도 남은 점검 이유: ${verdict.problems.join(" / ")}`);
+  const colorNote = typeof def.colorNote === "string" ? def.colorNote.trim() : "";
+  delete def.colorNote;
   let id = def.id as string;
-  const taken = new Set([...body.existingIds, ...readGenerated().map((g) => g.id)]);
+  const taken = new Set([...body.existingIds, ...readGenerated(genDir).map((g) => g.id)]);
   for (let n = 2; taken.has(id); n++) id = `${def.id}-${n}`;
   def.id = id;
 
@@ -75,8 +98,8 @@ async function iconJob(body: { agent: AgentId; prompt: string; existingIds: stri
     files: { clay: `/models/generated/${id}.glb`, gloss: `/models/generated/${id}-gloss.glb`, glass: `/models/generated/${id}-glass.glb` },
     thumb: `/models/generated/${id}.png`,
   };
-  writeFileSync(genIndex, JSON.stringify([...readGenerated(), entry], null, 2));
-  return { asset: entry };
+  writeFileSync(genIndex, JSON.stringify([...readGenerated(genDir), entry], null, 2));
+  return { asset: entry, colorNote, notes };
 }
 
 function send(res: ServerResponse, code: number, body: unknown) {
@@ -103,6 +126,7 @@ createServer(async (req, res) => {
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("access-control-allow-headers", "content-type");
+    res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
   }
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
   const url = new URL(req.url ?? "/", "http://localhost");
@@ -124,6 +148,13 @@ createServer(async (req, res) => {
           ? startJob("scene", (s) => sceneJob(body as Parameters<typeof sceneJob>[0], s))
           : startJob("icon", (s) => iconJob({ ...(body as Parameters<typeof iconJob>[0]), existingIds: (body as { existingIds?: string[] }).existingIds ?? [] }, s));
       return send(res, 202, { id: job.id });
+    }
+    if (req.method === "DELETE" && url.pathname.startsWith("/api/generated/")) {
+      try {
+        return send(res, 200, { removed: removeGenerated(genDir, decodeURIComponent(url.pathname.slice("/api/generated/".length))) });
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
     }
     send(res, 404, { error: "없는 주소예요" });
   } catch (e) {

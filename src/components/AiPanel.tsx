@@ -5,7 +5,7 @@ import { health, startIcon, startScene, waitJob, type AgentId, type Health } fro
 import type { SceneState } from "../lib/scene.ts";
 import { Seg } from "./ui.tsx";
 
-type Msg = { id: number; kind: "me" | "ai" | "err" | "info"; text: string; list?: string[] };
+type Msg = { id: number; kind: "me" | "ai" | "err" | "info"; text: string; list?: string[]; img?: string };
 type Mode = "scene" | "icon";
 
 type Props = {
@@ -58,9 +58,10 @@ export default function AiPanel({ state, assets, onApply, onIconCreated }: Props
         const id = await startIcon(agent, prompt, assets.map((a) => a.id));
         const job = await waitJob(id, setStage);
         if (job.status === "error") throw new Error(job.error);
-        const { asset } = job.result as { asset: Omit<Asset, "kind" | "generated"> };
-        onIconCreated({ ...asset, kind: "icon", generated: true, thumb: `${asset.thumb}?t=${Date.now()}` });
-        push({ kind: "ai", text: `새 아이콘 추가: ${asset.name}` });
+        const { asset, colorNote, notes } = job.result as { asset: Omit<Asset, "kind" | "generated">; colorNote?: string; notes?: string[] };
+        const thumb = `${asset.thumb}?t=${Date.now()}`;
+        onIconCreated({ ...asset, kind: "icon", generated: true, thumb });
+        push({ kind: "ai", text: `새 아이콘 추가: ${asset.name}`, img: thumb, list: [...(colorNote ? [`색 안내, ${colorNote}`] : []), ...(notes ?? [])] });
       }
     } catch (e) {
       push({ kind: "err", text: e instanceof Error ? e.message : String(e) });
@@ -116,6 +117,7 @@ export default function AiPanel({ state, assets, onApply, onIconCreated }: Props
         {log.map((m) => (
           <div key={m.id} className={`msg ${m.kind === "me" ? "me" : m.kind === "err" ? "err" : ""}`}>
             {m.text}
+            {m.img && <img style={{ display: "block", width: 128, height: 128, objectFit: "contain", margin: "6px 0", borderRadius: "var(--radius-4)", background: "var(--surface-sunken)" }} src={m.img} alt="만든 아이콘 미리보기" data-testid="ai-preview" />}
             {m.list && m.list.length > 0 && (
               <ul>
                 {m.list.map((l, i) => (
