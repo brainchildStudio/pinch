@@ -1,7 +1,17 @@
 import type { Asset } from "../lib/assets.ts";
 import { BACKGROUND_SWATCHES, HEX6 } from "../lib/palette.ts";
-import { EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, matchPreset, wrapDegrees, type ExportSize, type SceneState } from "../lib/scene.ts";
+import { CHAR_FINISHES, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, matchPreset, wrapDegrees, type ExportSize, type PresetId, type SceneState } from "../lib/scene.ts";
 import { NumField, Section, Seg } from "./ui.tsx";
+import type { AnimState, ClipInfo } from "./Viewport.tsx";
+
+export type BatchProps = {
+  /** 대상 자산 수 (왼쪽 목록에서 고른 수, 없으면 현재 자산 1) */
+  targets: number;
+  angles: PresetId[];
+  onAngles: (a: PresetId[]) => void;
+  progress: { done: number; total: number } | null;
+  onRun: () => void;
+};
 
 type Props = {
   state: SceneState;
@@ -14,13 +24,21 @@ type Props = {
   fileName: string;
   onExport: () => void;
   busy: boolean;
+  clips: ClipInfo[];
+  anim: AnimState;
+  onAnim: (patch: Partial<AnimState>) => void;
+  batch: BatchProps;
 };
 
-export default function Properties({ state, asset, onChange, size, onSize, withBackground, onWithBackground, fileName, onExport, busy }: Props) {
+export default function Properties({ state, asset, onChange, size, onSize, withBackground, onWithBackground, fileName, onExport, busy, clips, anim, onAnim, batch }: Props) {
   const r = state.rotation;
   const setRot = (k: "x" | "y" | "z", v: number) => onChange({ rotation: { ...r, [k]: Math.round(wrapDegrees(v)) } });
   const bg = state.background;
   const hasFinishes = !!asset?.files.gloss;
+  const isCharacter = asset?.kind === "character";
+  const clip = clips.find((c) => c.name === anim.clip);
+  const count = batch.targets * batch.angles.length;
+  const toggleAngle = (id: PresetId) => batch.onAngles(batch.angles.includes(id) ? batch.angles.filter((a) => a !== id) : [...batch.angles, id]);
   return (
     <>
       <Section title="각도">
@@ -69,6 +87,12 @@ export default function Properties({ state, asset, onChange, size, onSize, withB
 
       <Section title="조명">
         <Seg items={LIGHTS} value={state.light} onChange={(id) => onChange({ light: id })} />
+        {isCharacter && (
+          <>
+            <span className="field-label">재질 결</span>
+            <Seg items={CHAR_FINISHES} value={state.charFinish} onChange={(id) => onChange({ charFinish: id })} />
+          </>
+        )}
         {hasFinishes && (
           <>
             <span className="field-label">재질 결</span>
@@ -76,6 +100,28 @@ export default function Properties({ state, asset, onChange, size, onSize, withB
           </>
         )}
       </Section>
+
+      {isCharacter && clips.length > 0 && (
+        <Section title="애니메이션">
+          <div className="wrap-seg">
+            <Seg items={[{ id: "", label: "기본 자세" }, ...clips.map((c) => ({ id: c.name, label: c.name }))]} value={anim.clip ?? ""} onChange={(id) => onAnim(id ? { clip: id, time: 0, playing: true } : { clip: null, time: 0, playing: false })} />
+          </div>
+          {clip && (
+            <>
+              <div className="row">
+                <button className="btn" onClick={() => onAnim({ playing: !anim.playing })} data-testid="anim-play">
+                  {anim.playing ? "멈춤" : "재생"}
+                </button>
+                <span className="field-label" data-testid="anim-read">
+                  {anim.time.toFixed(2)} / {clip.duration.toFixed(2)}초
+                </span>
+              </div>
+              <input type="range" min={0} max={clip.duration} step={0.01} value={Math.min(anim.time, clip.duration)} aria-label="프레임 시간" data-testid="anim-time" onChange={(e) => onAnim({ playing: false, time: Number(e.target.value) })} />
+              <span className="field-label">멈춘 프레임 그대로 PNG 로 내보냄</span>
+            </>
+          )}
+        </Section>
+      )}
 
       <Section title="내보내기">
         <Seg items={EXPORT_SIZES.map((s) => ({ id: s, label: `${s}` }))} value={size} onChange={onSize} />
@@ -86,6 +132,31 @@ export default function Properties({ state, asset, onChange, size, onSize, withB
         <span className="field-label">{fileName}</span>
         <button className="btn primary" onClick={onExport} disabled={busy} data-testid="export-btn">
           PNG 내보내기
+        </button>
+      </Section>
+
+      <Section title="일괄 내보내기">
+        <span className="field-label">각도 (여러 개 고르기)</span>
+        <div className="seg">
+          {PRESETS.map((p) => (
+            <button key={p.id} aria-pressed={batch.angles.includes(p.id)} onClick={() => toggleAngle(p.id)}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+        <span className="field-label">
+          자산 {batch.targets}개 x 각도 {batch.angles.length}개 = {count}장 ({size}px, ZIP)
+        </span>
+        {batch.progress && (
+          <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={batch.progress.total} aria-valuenow={batch.progress.done} data-testid="batch-progress">
+            <div style={{ width: `${(batch.progress.done / batch.progress.total) * 100}%` }} />
+            <span>
+              {batch.progress.done} / {batch.progress.total}장
+            </span>
+          </div>
+        )}
+        <button className="btn primary" onClick={batch.onRun} disabled={busy || count === 0} data-testid="batch-btn">
+          ZIP 으로 내보내기
         </button>
       </Section>
     </>

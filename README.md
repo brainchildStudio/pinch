@@ -20,6 +20,7 @@ pnpm bridge   # AI 브리지 http://127.0.0.1:8787 (AI 패널을 쓸 때만)
 pnpm test    # 동작 파서, 아이콘 정의 검사, 프롬프트
 pnpm build   # 타입 검사와 빌드
 node scripts/shots.ts main   # 헤드리스 캡처와 PNG 알파 확인 (dev 서버 필요)
+node e2e/edit.ts             # 되돌리기, 팬, 일괄 zip, 재질 결, 애니메이션 확인 (dev 서버 필요)
 ```
 
 ## 구조
@@ -28,6 +29,7 @@ node scripts/shots.ts main   # 헤드리스 캡처와 PNG 알파 확인 (dev 서
 |---|---|
 | `src/lib/scene.ts` | 장면 상태, 프리셋, 한계값, 파일명 |
 | `src/lib/actions.ts` | AI 동작 스키마, 파서, 적용 (순수 함수) |
+| `src/lib/history.ts` | 되돌리기 기록 (순수 함수) |
 | `src/lib/dsl.ts` | 새 아이콘 정의 검사 (hex 금지, 색 역할만)와 모양 점검 |
 | `src/components/` | 뷰포트(three), 자산 목록, 속성 패널, AI 패널 |
 | `server/` | 브리지(`index.ts`), 에이전트 실행(`agents.ts`), 프롬프트(`prompts.ts`), 생성 아이콘 삭제(`generated.ts`) |

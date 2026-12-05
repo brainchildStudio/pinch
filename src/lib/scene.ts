@@ -4,6 +4,9 @@ export type Rotation = { x: number; y: number; z: number };
 export type LightId = "soft" | "studio" | "rim";
 export type Background = { mode: "transparent" } | { mode: "solid"; color: string };
 export type Finish = "clay" | "gloss" | "glass";
+/** 캐릭터의 재질 결. original 은 glb 에 든 재질 그대로 */
+export type CharFinish = "original" | Finish;
+export type Pan = { x: number; y: number };
 
 export type SceneState = {
   assetId: string;
@@ -13,12 +16,16 @@ export type SceneState = {
   background: Background;
   light: LightId;
   finish: Finish;
+  charFinish: CharFinish;
+  /** 화면 이동(월드 단위). 0,0 이 원위치 */
+  pan: Pan;
 };
 
 export const LIMITS = {
   rotation: { min: -180, max: 180 },
   distance: { min: 2.5, max: 12 },
   fov: { min: 15, max: 60 },
+  pan: { min: -6, max: 6 },
 } as const;
 
 export const EXPORT_SIZES = [512, 1024, 2048] as const;
@@ -45,6 +52,8 @@ export const FINISHES: { id: Finish; label: string }[] = [
   { id: "glass", label: "글래스" },
 ];
 
+export const CHAR_FINISHES: { id: CharFinish; label: string }[] = [{ id: "original", label: "원본" }, ...FINISHES];
+
 export const DEFAULT_STATE: SceneState = {
   assetId: "boomchi",
   rotation: { x: 0, y: 0, z: 0 },
@@ -53,6 +62,8 @@ export const DEFAULT_STATE: SceneState = {
   background: { mode: "transparent" },
   light: "soft",
   finish: "clay",
+  charFinish: "original",
+  pan: { x: 0, y: 0 },
 };
 
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));

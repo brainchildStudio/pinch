@@ -94,3 +94,15 @@ button { cursor: pointer; }
 .status-dot.on { background: var(--accent-default); }
 
 html.thumb body { background: transparent; }
+
+/* 화면 이동, 일괄 내보내기 */
+.stage[data-pan] { cursor: move; }
+.hud button:disabled { opacity: 0.45; cursor: default; }
+.toolbar .tool:disabled { opacity: 0.35; cursor: default; }
+.layer .pick { margin: 0; flex: none; }
+.layer[data-checked="true"] { background: var(--accent-soft); }
+.progress { position: relative; height: 20px; border-radius: var(--radius-3); background: var(--surface-sunken); overflow: hidden; }
+.progress > div { position: absolute; inset: 0 auto 0 0; background: var(--accent-soft); box-shadow: inset -2px 0 0 var(--accent-default); transition: width var(--duration-1) var(--ease-default); }
+.progress > span { position: relative; display: block; text-align: center; line-height: 20px; font-size: var(--text-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.wrap-seg .seg button { flex: 1 0 auto; }
+.btn[data-testid="anim-play"] { width: 56px; justify-content: center; }
