@@ -5,7 +5,13 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-const HARNESS = process.env.HARNESS ?? join(homedir(), "Works_jiyu/lab/ai-design-harness");
+// 12-07 부터 기본 아이콘은 Fable 로 빚은 판(.omc/samples/blender-hand/fable)이 정본이다. 덮어쓰지 않게 FORCE=1 일 때만 돈다.
+if (process.env.FORCE !== "1") {
+  console.log("기본 아이콘은 Fable 판이 정본이라 건너뜀. 하네스 판으로 되돌리려면 FORCE=1 pnpm icons");
+  process.exit(0);
+}
+
+const HARNESS =process.env.HARNESS ?? join(homedir(), "Works_jiyu/lab/ai-design-harness");
 const BLENDER = process.env.BLENDER ?? "/opt/homebrew/bin/blender";
 const root = resolve(import.meta.dirname, "..");
 const iconDir = join(HARNESS, "tools/clay/icons");
