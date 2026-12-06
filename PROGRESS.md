@@ -99,3 +99,12 @@
   - 진행은 샘플 단위 퍼센트 없이 단계와 경과 초만(Cycles 가 배경 실행에서 샘플 로그를 안 줌)
   - 재생 중이면 누른 순간의 자세로 그림(애니메이션 한 프레임). 고퀄은 장면 한 장 전용이라 클립 연속 렌더 없음
   - 웹 환경광(Lightformer)과 Cycles 월드는 다른 모델이라 반사 하이라이트 모양은 다름
+
+## 12-06 풍선 결 + 자기 검토
+- 풍선 결(puffy): `src/lib/dsl.ts` 가 puffy 도형(outline 3~40점·교차 검사, size 2, pleat 0~1, gradient 톤)을 받고 `checkQuality(def, style)` 이 결을 앎(풍선인데 puffy 없음, puffy 4개 이상). 프롬프트(`server/prompts.ts`)에 결 선택(clay | puffy), 풍선 레시피와 하네스 좋은 예(하트, 종). AI 탭에 「결」(클레이 쌓기 / 풍선 결)과 「자기 검토」 스위치.
+- 파일 크기: `scripts/blender_export.py --maxkb 600` 이 한도를 넘으면 Decimate(풍선 몸통 많이, 작은 부품 0.3 이상)로 줄여 다시 내보냄. COLOR_0 유지, Draco 안 씀(뷰어가 해제기를 못 받음). 하나 520~590KB.
+- 주색 바꾸기: 꼭짓점 색 재질은 꼭짓점 색 평균을 대표색으로 보고 같은 계열 꼭짓점만 옮김(`retintVertex`, 테스트 2개). `Viewport3d.tsx` 가 색을 옮긴 복제 지오메트리를 씀.
+- 자기 검토: 아이콘 정의를 쓴 뒤 Blender 로 정면·3/4 그림(512, `--views`)을 찍어 에이전트에게 이미지로 보여 주고 흠(떠 있음, 뾰족함, 한 색 몰빵, 모양 불일치, 싸 보이는 마감)과 고친 정의를 받음. 최대 2번 고치고 멈춤, 회차별 그림과 지적을 AI 탭에 보여 줌. 끄기: 스위치(`review:false`). 그림은 `public/models/generated/review/`(삭제 시 같이 지움).
+  - 이미지 넘기기: claude -p 에는 이미지 옵션이 없어 `--input-format stream-json` 에 base64 이미지 블록, 출력은 `--output-format stream-json --verbose` 의 result 줄. codex exec 는 `-i <파일>` 이고 프롬프트는 stdin(위치 인자를 주면 -i 가 삼킴).
+- 실측(`node e2e/puffy.ts`, 5199 + 브리지): 종·하트 x claude·codex. 결과 `docs/shots/1206-puffy/` (`compare.png` 회차별 비교, `*-ai.png` AI 탭, `result.json`).
+- 남은 흠: codex 는 검토에서 거의 항상 「고칠 점 없음」, 하네스 예와 거의 같은 그림. claude 는 고침이 규칙 위반(gradient 값 등)이면 버림. 고침이 늘 나아지진 않음(하트 2회차 하이라이트가 오히려 어색). 풍선 몸통 테두리에 잔주름 노이즈가 보일 때 있음. 검토 그림은 clay 결 기준.

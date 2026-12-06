@@ -1,0 +1,78 @@
+[
+  {
+    "agent": "Claude",
+    "key": "claude",
+    "what": "bell",
+    "text": "알림 종, 풍선 결로",
+    "id": "puffy-notify-bell",
+    "sec": 49,
+    "sizesKB": {
+      "clay": 523,
+      "-gloss": 523,
+      "-glass": 523
+    },
+    "files": [
+      "claude-bell-r0-front.png",
+      "claude-bell-r0-three.png"
+    ],
+    "log": "알림 종, 풍선 결로 | 새 아이콘 추가: 알림 종(풍선) | 처음 그림 | 몸통 앞에 둔 흰 띠(capsule)가 몸통 속에 묻혀 그림 어디에도 보이지 않아, 연분홍 한 색이 거의 전부이고 포인트가 부족합니다. | 3/4 그림에서 흰 하이라이트가 몸통 외곽선 밖으로 삐죽 튀어나와 뾰족한 조각처럼 보입니다. | 몸통의 위가 연한 색 흐름이 약하고 아래 테두리 쪽 진한 색과의 대비가 작아 입체감이 다소 밋밋합니다. | 검토 1회차 고침이 규칙에 맞지 않아 버림: parts[0] 의 gradient 는 soft, base, deep 중 하나여야 해요"
+  },
+  {
+    "agent": "Codex",
+    "key": "codex",
+    "what": "heart",
+    "text": "하트, 풍선 결로",
+    "id": "love-puff",
+    "sec": 36,
+    "sizesKB": {
+      "clay": 520,
+      "-gloss": 520,
+      "-glass": 520
+    },
+    "files": [
+      "codex-heart-r0-front.png",
+      "codex-heart-r0-three.png"
+    ],
+    "log": "하트, 풍선 결로 | 새 아이콘 추가: 하트 풍선 | 처음 그림 | 고칠 점 없음"
+  },
+  {
+    "agent": "Claude",
+    "key": "claude",
+    "what": "heart",
+    "text": "하트, 풍선 결로",
+    "id": "puffy-heart-glow",
+    "sec": 91,
+    "sizesKB": {
+      "clay": 520,
+      "-gloss": 520,
+      "-glass": 520
+    },
+    "files": [
+      "claude-heart-r0-front.png",
+      "claude-heart-r0-three.png",
+      "claude-heart-r1-front.png",
+      "claude-heart-r1-three.png",
+      "claude-heart-r2-front.png",
+      "claude-heart-r2-three.png"
+    ],
+    "log": "하트, 풍선 결로 | 새 아이콘 추가: 하트(풍선) | 처음 그림 | 하이라이트로 넣은 흰 구가 표면에 녹아들지 않고 둥근 진주 알이 박힌 것처럼 볼록 튀어나와 보여, 광택이 아니라 붙인 장식처럼 읽힙니다. | 두 번째 작은 하이라이트는 정면과 3/4 그림 모두에서 보이지 않아 광택 표현이 점 하나로만 끝나고 단조롭습니다. | 몸통이 거의 분홍 한 색이고 위가 연해지는 흐름이 약해 입체감과 포인트가 부족합니다. | 1번 고친 뒤 | 흰 하이라이트 두 개(긴 점과 둥근 점)가 하트 가운데 위쪽에 나란히 있어 광택보다는 눈 두 개처럼 읽힙니다. | 작은 둥근 하이라이트가 표면에서 볼록 솟은 구슬처럼 보여 매끈한 풍선 표면과 어울리지 않습니다. | 2번 고친 뒤 | 고침 한도에 닿아 멈춤 | 색 안내, 몸통은 secondary 진한 톤에 위가 연해지는 부드러운 그라데이션, 왼쪽 위 볼록한 부분에 납작한 흰 광택 두 개 | 첫 정의가 점검에 걸려 다시 씀: 다른 부품 안에 거의 묻혀 보이지 않는 부품이 1개예요. 겹치지 말고 앞면에 얹으세요 | 다시 써도 남은 점검 이유: 다른 부품 안에 거의 묻혀 보이지 않는 부품이 1개예요. 겹치지 말고 앞면에 얹으세요"
+  },
+  {
+    "agent": "Codex",
+    "key": "codex",
+    "what": "bell",
+    "text": "알림 종, 풍선 결로",
+    "id": "balloon-bell",
+    "sec": 37,
+    "sizesKB": {
+      "clay": 525,
+      "-gloss": 525,
+      "-glass": 525
+    },
+    "files": [
+      "codex-bell-r0-front.png",
+      "codex-bell-r0-three.png"
+    ],
+    "log": "알림 종, 풍선 결로 | 새 아이콘 추가: 알림 종(풍선) | 처음 그림 | 고칠 점 없음"
+  }
+]
