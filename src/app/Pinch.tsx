@@ -4,7 +4,7 @@ import { t, useLang } from '../i18n'
 import { applyActions, type Action } from '../lib/actions.ts'
 import { loadAssets, type Asset } from '../lib/assets.ts'
 import { deleteGenerated } from '../lib/bridge.ts'
-import { changedFiles, fetchInboxFile, inboxId, readInbox, type InboxInfo } from '../lib/inbox.ts'
+import { changedFiles, fetchInboxFile, goneFiles, inboxId, inboxKind, readInbox, type InboxInfo } from '../lib/inbox.ts'
 import { cleanName, loadImports, removeImport, saveImport, type ImportRec } from '../lib/imports.ts'
 import { autofix, colorEq, openChecks, runChecks, scoreOf, signatureOf } from '../lib/checks.ts'
 import { useHistory } from '../lib/useHistory.ts'
@@ -313,8 +313,14 @@ function Workbench() {
   }
 
   // 가져오기: IndexedDB 에 저장하고, 정면 한 장을 찍어 목록 아이콘으로 쓴다
-  const latest = useRef({ locals, assetId: state.assetId, busy })
-  latest.current = { locals, assetId: state.assetId, busy }
+  const iconIds = useMemo(() => assets.filter((a) => a.kind === 'icon').map((a) => a.id.toLowerCase()), [assets])
+  const latest = useRef({ locals, assetId: state.assetId, busy, iconIds })
+  latest.current = { locals, assetId: state.assetId, busy, iconIds }
+  // 예전에 캐릭터 탭으로 들어간 받은함 파일도 이름으로 다시 나눈다
+  useEffect(() => {
+    if (!iconIds.length) return
+    setLocals((l) => (l.some((x) => x.inbox && x.kind !== inboxKind(x.inbox, iconIds)) ? l.map((x) => (x.inbox ? { ...x, kind: inboxKind(x.inbox, iconIds) } : x)) : l))
+  }, [iconIds, locals.length])
   const thumbChain = useRef(Promise.resolve())
   const shoot = (id: string, u: string) => {
     thumbChain.current = thumbChain.current.then(async () => {
@@ -350,12 +356,13 @@ function Workbench() {
   const upsertInbox = (name: string, blob: Blob, announce: boolean) => {
     const id = inboxId(name)
     const prev = latest.current.locals.find((l) => l.id === id)
-    const next = fromRec({ id, name: prev?.name ?? name, kind: 'character', blob, thumb: prev?.thumb ?? null, inbox: name, added: prev?.added ?? Date.now() })
+    const kindOf = inboxKind(name, latest.current.iconIds)
+    const next = fromRec({ id, name: prev?.name ?? name, kind: kindOf, blob, thumb: prev?.thumb ?? null, inbox: name, added: prev?.added ?? Date.now() })
     setLocals((l) => (l.some((x) => x.id === id) ? l.map((x) => (x.id === id ? next : x)) : [...l, next]))
     void saveImport(toRec(next))
     if (prev) setTimeout(() => URL.revokeObjectURL(prev.url), 5000)
     if (announce && !prev) {
-      setKind('character')
+      setKind(kindOf)
       onChange({ assetId: id })
     }
     if (announce) flash(t(prev ? 'p.inboxUpdated' : 'p.inboxNew', { name }))
@@ -385,6 +392,13 @@ function Workbench() {
           } catch {
             /* 다음 훑기에서 다시 */
           }
+        }
+        // 폴더에서 뺀 파일은 목록에서도 뺀다(받은함을 그대로 비춘다)
+        for (const n of goneFiles(info.files, seenRef.current)) {
+          delete seenRef.current[n]
+          localStorage.setItem(SEEN, JSON.stringify(seenRef.current))
+          const it = latest.current.locals.find((l) => l.inbox === n)
+          if (it) void removeRef.current(it)
         }
         first = false
       }
@@ -432,6 +446,9 @@ function Workbench() {
     }
     setDelAsk(null)
   }
+  const removeRef = useRef(removeItem)
+  removeRef.current = removeItem
+
   const pick = (it: Item, multi: boolean) => {
     // 고른 것이 없을 때 첫 ⌘ 클릭은 지금 보는 자산을 함께 고른 것으로 본다
     if (multi) return setChecked((c) => ((c.length ? c : [state.assetId]).includes(it.id) ? (c.length ? c : [state.assetId]).filter((x) => x !== it.id) : [...(c.length ? c : [state.assetId]), it.id]))

@@ -24,3 +24,12 @@ export const inboxId = (name: string): string => `inbox-${name.toLowerCase().rep
 
 /** 이미 반영한 수정 시각(seen)보다 새 파일만 */
 export const changedFiles = (files: InboxFile[], seen: Record<string, number>): InboxFile[] => files.filter((f) => (seen[f.name] ?? 0) < f.mtime)
+
+/** 파일 이름 첫 마디가 아이콘 id(bell, gift ...)와 같으면 아이콘 탭, 아니면 캐릭터 탭. bell-fable-v2 -> icon */
+export const inboxKind = (name: string, iconIds: readonly string[]): 'character' | 'icon' => {
+  const base = name.toLowerCase().split(/[-_\s.]+/)[0]
+  return iconIds.includes(base) ? 'icon' : 'character'
+}
+
+/** 전에 반영했는데(seen) 폴더에서 사라진 파일 이름. 목록에서도 뺀다 */
+export const goneFiles = (files: InboxFile[], seen: Record<string, number>): string[] => Object.keys(seen).filter((n) => !files.some((f) => f.name === n))

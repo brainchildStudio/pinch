@@ -24,7 +24,7 @@ async function one(c: (typeof CASES)[number]) {
   await ctx.addInitScript(() => localStorage.setItem("pinch:lang", "ko"));
   const page = await ctx.newPage();
   await page.goto(BASE);
-  await page.waitForSelector('[data-asset="boomchi"]');
+  await page.waitForSelector('[data-asset="hochi"]');
   await page.getByTestId("tab-ai").click();
   await page.waitForSelector("text=사용 가능");
   await page.getByRole("button", { name: c.agent, exact: true }).click();

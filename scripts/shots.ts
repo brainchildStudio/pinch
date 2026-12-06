@@ -18,7 +18,7 @@ page.on("pageerror", (e) => console.log("페이지 오류", e.message));
 
 async function open() {
   await page.goto(BASE);
-  await page.waitForSelector('[data-asset="boomchi"]');
+  await page.waitForSelector('[data-asset="hochi"]');
   await page.waitForTimeout(3500);
 }
 
