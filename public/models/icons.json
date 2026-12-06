@@ -3,9 +3,7 @@
     "id": "bell",
     "name": "알림 종",
     "files": {
-      "clay": "/models/icons/bell.glb",
-      "gloss": "/models/icons/bell-gloss.glb",
-      "glass": "/models/icons/bell-glass.glb"
+      "clay": "/models/icons/bell.glb"
     },
     "thumb": "/thumbs/bell.png"
   },
