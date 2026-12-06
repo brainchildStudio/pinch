@@ -1,11 +1,12 @@
 // 로컬 브리지(server/)를 부르는 쪽. 브리지가 꺼져 있으면 있는 그대로 알린다. 가짜 응답은 만들지 않는다.
 import { t } from "../i18n/index.ts";
+import type { HqRequest } from "./render-config.ts";
 import type { SceneState } from "./scene.ts";
 
 export const BRIDGE = "http://127.0.0.1:8787";
 export type AgentId = "claude" | "codex";
 export type Health = { ok: true; agents: Record<AgentId, boolean>; blender: boolean; harness: boolean };
-export type Job = { id: string; kind: "scene" | "icon"; status: "running" | "done" | "error"; stage: string; result?: unknown; error?: string };
+export type Job = { id: string; kind: "scene" | "icon" | "hq"; status: "running" | "done" | "error"; stage: string; result?: unknown; error?: string };
 
 export async function health(): Promise<Health | null> {
   try {
@@ -43,4 +44,21 @@ export const startIcon = (agent: AgentId, prompt: string, existingIds: string[])
 export async function deleteGenerated(id: string): Promise<void> {
   const res = await fetch(`${BRIDGE}/api/generated/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? t('b3.bridgeResp', { n: res.status }));
+}
+
+export type HqResult = { png: string; device: string; samples: number; renderSec: number; totalSec: number };
+
+/** 고퀄 렌더를 시작한다. 장면 값은 헤더, 본문은 glb. 이미 돌고 있으면 error "busy" */
+export async function startHq(req: HqRequest, glb: ArrayBuffer): Promise<string> {
+  const res = await fetch(`${BRIDGE}/api/hq`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-pinch-hq": encodeURIComponent(JSON.stringify(req)) }, body: glb });
+  const json = (await res.json()) as { id?: string; error?: string };
+  if (!res.ok || !json.id) throw new Error(json.error ?? `bridge ${res.status}`);
+  return json.id;
+}
+
+/** 끝난 결과 PNG 를 받는다 */
+export async function fetchHqPng(path: string): Promise<Blob> {
+  const res = await fetch(`${BRIDGE}${path}`);
+  if (!res.ok) throw new Error(`bridge ${res.status}`);
+  return res.blob();
 }

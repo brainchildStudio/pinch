@@ -10,6 +10,8 @@ import { extractJson } from "../src/lib/actions.ts";
 import { checkQuality, validateIcon } from "../src/lib/dsl.ts";
 import { readGenerated, removeGenerated } from "./generated.ts";
 import type { SceneState } from "../src/lib/scene.ts";
+import { HQ_DIR, exclusive, renderHq } from "./hq.ts";
+import { parseHqRequest } from "../src/lib/render-config.ts";
 import { CONVERTED, defaultInbox, ensureInbox, pendingBlends, resolveInside, safeName, scanInbox, shortPath } from "./inbox.ts";
 
 const PORT = Number(process.env.BRIDGE_PORT ?? 8787);
@@ -20,12 +22,12 @@ const root = resolve(import.meta.dirname, "..");
 const genDir = join(root, "public/models/generated");
 const genIndex = join(genDir, "index.json");
 
-type Job = { id: string; kind: "scene" | "icon"; status: "running" | "done" | "error"; stage: string; result?: unknown; error?: string; startedAt: number };
+type Job = { id: string; kind: "scene" | "icon" | "hq"; status: "running" | "done" | "error"; stage: string; result?: unknown; error?: string; startedAt: number };
 const jobs = new Map<string, Job>();
 let seq = 0;
 
-function startJob(kind: Job["kind"], work: (setStage: (s: string) => void) => Promise<unknown>): Job {
-  const job: Job = { id: `j${++seq}`, kind, status: "running", stage: "시작", startedAt: Date.now() };
+function startJob(kind: Job["kind"], work: (setStage: (s: string) => void) => Promise<unknown>, id = `j${++seq}`): Job {
+  const job: Job = { id, kind, status: "running", stage: "시작", startedAt: Date.now() };
   jobs.set(job.id, job);
   work((s) => (job.stage = s))
     .then((result) => {
@@ -130,6 +132,22 @@ async function convertLoop() {
 }
 void convertLoop();
 
+const hqLock = exclusive();
+
+/** 본문을 바이트 그대로 받는다. 한도를 넘으면 끊는다 */
+const readBinary = (req: IncomingMessage, limit: number): Promise<Buffer> =>
+  new Promise((ok, fail) => {
+    const parts: Buffer[] = [];
+    let n = 0;
+    req.on("data", (d: Buffer) => {
+      n += d.length;
+      if (n > limit) return void fail(new Error("본문이 너무 커요"));
+      parts.push(d);
+    });
+    req.on("end", () => ok(Buffer.concat(parts)));
+    req.on("error", fail);
+  });
+
 function send(res: ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
@@ -153,7 +171,7 @@ createServer(async (req, res) => {
   const origin = req.headers.origin ?? "";
   if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
     res.setHeader("access-control-allow-origin", origin);
-    res.setHeader("access-control-allow-headers", "content-type");
+    res.setHeader("access-control-allow-headers", "content-type, x-pinch-hq");
     res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
   }
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
@@ -174,6 +192,40 @@ createServer(async (req, res) => {
       const path = resolveInside(INBOX, ...(hit.from === "blend" ? [CONVERTED] : []), `${name}.glb`);
       res.writeHead(200, { "content-type": "model/gltf-binary", "cache-control": "no-store" });
       return void res.end(readFileSync(path));
+    }
+    if (req.method === "POST" && url.pathname === "/api/hq") {
+      // 본문은 glb 그대로, 장면 값은 x-pinch-hq 헤더(JSON, URL 인코딩)
+      let hq;
+      try {
+        hq = parseHqRequest(JSON.parse(decodeURIComponent(String(req.headers["x-pinch-hq"] ?? ""))));
+      } catch (e) {
+        return send(res, 400, { error: `bad:${e instanceof Error ? e.message : String(e)}` });
+      }
+      if (!existsSync(BLENDER)) return send(res, 400, { error: "noblender" });
+      const glb = await readBinary(req, 200 * 1024 * 1024);
+      if (glb.length < 20 || glb.subarray(0, 4).toString() !== "glTF") return send(res, 400, { error: "bad:glb" });
+      const release = hqLock();
+      if (!release) return send(res, 409, { error: "busy" });
+      const id = `hq${++seq}`;
+      startJob(
+        "hq",
+        async (s) => {
+          try {
+            const r = await renderHq({ blender: BLENDER, script: join(root, "scripts/hq_render.py"), id, glb, req: hq, onStage: s });
+            return { png: `/api/hq/${id}.png`, ...r.report };
+          } finally {
+            release();
+          }
+        },
+        id,
+      );
+      return send(res, 202, { id });
+    }
+    if (req.method === "GET" && /^\/api\/hq\/hq\d+\.png$/.test(url.pathname)) {
+      const file = join(HQ_DIR, url.pathname.slice("/api/hq/".length));
+      if (!existsSync(file)) return send(res, 404, { error: "gone" });
+      res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+      return void res.end(readFileSync(file));
     }
     if (req.method === "GET" && url.pathname.startsWith("/api/jobs/")) {
       const job = jobs.get(url.pathname.slice("/api/jobs/".length));
