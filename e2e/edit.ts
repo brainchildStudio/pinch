@@ -45,26 +45,26 @@ async function download(trigger: () => Promise<void>, as: string) {
   await dl.saveAs(path);
   return { name: dl.suggestedFilename(), path };
 }
-const read = () => page.locator(".hud .read").innerText();
+const read = () => page.getByTestId("angle-read").innerText();
 
 const mode = process.argv[2] ?? "all";
 
-const ang = page.locator("section:has(> header:text-is('각도'))");
+const ang = page.getByRole("group", { name: "Angle presets" });
 await page.goto(BASE);
-await page.waitForSelector('[data-asset="boomchi"]');
+await page.waitForSelector('[data-asset="menchi"]');
 await page.waitForTimeout(3500);
 
 if (mode === "all" || mode === "undo") {
   // 되돌리기: 슬라이더를 끌어 여러 값을 거쳐도 한 단계
   const r0 = await read();
-  const box = (await page.getByLabel("회전 Y 슬라이더").boundingBox())!;
-  await page.mouse.move(box.x + 2, box.y + box.height / 2);
+  const sb = (await page.getByTestId("stage").boundingBox())!;
+  await page.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
   await page.mouse.down();
-  for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + (box.width * i) / 12, box.y + box.height / 2);
+  for (let i = 1; i <= 12; i++) await page.mouse.move(sb.x + sb.width / 2 + i * 8, sb.y + sb.height / 2);
   await page.mouse.up();
   const r1 = await read();
-  ok(r1 !== r0, `슬라이더로 각도 바뀜 (${r0} -> ${r1})`);
-  await ang.getByRole("button", { name: "옆", exact: true }).click();
+  ok(r1 !== r0, `끌어서 각도 바뀜 (${r0} -> ${r1})`);
+  await ang.getByRole("button", { name: "Side", exact: true }).click();
   const r2 = await read();
   await page.keyboard.press("Meta+z");
   ok((await read()) === r1, "⌘Z 한 번으로 프리셋 직전 상태");
@@ -83,7 +83,7 @@ if (mode === "all" || mode === "undo") {
 }
 
 if (mode === "all" || mode === "pan") {
-  await ang.getByRole("button", { name: "정면" }).click();
+  await ang.getByRole("button", { name: "Front" }).click();
   await page.getByRole("button", { name: "1024", exact: true }).click();
   const before = await alpha(readFileSync((await download(() => page.getByTestId("export-btn").click(), "pan0")).path));
   const st = (await page.getByTestId("stage").boundingBox())!;
@@ -116,23 +116,23 @@ if (mode === "all" || mode === "char") {
   await page.waitForTimeout(2500);
   await page.getByRole("button", { name: "1024", exact: true }).click();
   const orig = await alpha(readFileSync((await download(() => page.getByTestId("export-btn").click(), "hochi-orig")).path));
-  const hashes: Record<string, number> = { 원본: orig.hash };
-  for (const f of ["클레이", "글로시", "글래스"]) {
+  const hashes: Record<string, number> = { Original: orig.hash };
+  for (const f of ["Clay", "Glossy", "Glass"]) {
     await page.getByRole("button", { name: f, exact: true }).click();
     await page.waitForTimeout(1200);
     const a = await alpha(readFileSync((await download(() => page.getByTestId("export-btn").click(), "hochi-" + f)).path));
     hashes[f] = a.hash;
-    if (f === "글래스") await page.screenshot({ path: `${shots}/08-character-finish.png` });
+    if (f === "Glass") await page.screenshot({ path: `${shots}/08-character-finish.png` });
   }
   ok(new Set(Object.values(hashes)).size === 4, `캐릭터 재질 결 네 가지가 서로 다른 그림 ${JSON.stringify(hashes)}`);
-  await page.getByRole("button", { name: "원본", exact: true }).click();
+  await page.getByRole("button", { name: "Original", exact: true }).click();
   await page.waitForTimeout(1000);
   const back = await alpha(readFileSync((await download(() => page.getByTestId("export-btn").click(), "hochi-back")).path));
   ok(back.hash === orig.hash, "원본으로 되돌리면 처음과 같은 그림");
 
   // 애니메이션
-  await page.getByText("기본 자세", { exact: true }).waitFor();
-  const names = await page.locator("section:has(header:has-text('애니메이션')) .seg button").allInnerTexts();
+  await page.getByText("Rest pose", { exact: true }).waitFor();
+  const names = await page.getByRole("group", { name: "Animation clips" }).locator("button").allInnerTexts();
   console.log("애니메이션 목록", names.join(", "));
   ok(names.length === 9, "기본 자세 + 클립 8개");
   await page.getByRole("button", { name: "Walk", exact: true }).click();
@@ -163,22 +163,25 @@ if (mode === "all" || mode === "char") {
   ok(poses[0] !== poses[1], "멈춘 프레임마다 다른 자세로 내보내짐");
   const again = await alpha(readFileSync((await download(() => page.getByTestId("export-btn").click(), "frame-again")).path));
   ok(again.hash === poses[1], "같은 프레임은 같은 그림(결정적)");
-  await page.getByRole("button", { name: "기본 자세" }).click();
+  await page.getByRole("button", { name: "Rest pose" }).click();
   await page.waitForTimeout(800);
   const rest = await alpha(readFileSync((await download(() => page.getByTestId("export-btn").click(), "rest")).path));
   ok(rest.hash === back.hash, "기본 자세로 돌리면 처음 그림과 같음");
-  await page.locator('[data-asset="boomchi"]').click();
+  await page.locator('[data-asset="menchi"]').click();
 }
 
 if (mode === "all" || mode === "batch") {
-  await page.locator('[data-asset="boomchi"]').click();
+  await page.locator('[data-asset="menchi"]').click();
+  await page.getByRole("tab", { name: /3D icons/ }).click();
   await page.locator('[data-asset="coin"]').click({ modifiers: ["Meta"] });
+  await page.getByRole("tab", { name: /Characters/ }).click();
   await page.locator('[data-asset="hochi"]').click({ modifiers: ["Meta"] });
-  const section = page.locator("section:has(header:has-text('일괄 내보내기'))");
-  await section.getByRole("button", { name: "옆" }).click();
-  await section.getByRole("button", { name: "뒤" }).click();
+  const section = page.locator("body");
+  const angs = page.getByRole("group", { name: "Batch angles" });
+  await angs.getByRole("button", { name: "Side" }).click();
+  await angs.getByRole("button", { name: "Back" }).click();
   await page.getByRole("button", { name: "512", exact: true }).click();
-  console.log("일괄 안내:", (await section.locator(".field-label").nth(1).innerText()));
+  console.log("일괄 안내:", (await page.locator(".k3-hint").filter({ hasText: "images," }).innerText()));
   await page.screenshot({ path: `${shots}/06-batch.png` });
   const dlp = page.waitForEvent("download", { timeout: 180000 });
   await page.getByTestId("batch-btn").click();
@@ -192,7 +195,7 @@ if (mode === "all" || mode === "batch") {
   const files = readdirSync(out).sort();
   console.log("zip", dl.suggestedFilename(), files.join(" "));
   ok(files.length === 9, `zip 안 PNG ${files.length}장 (기대 9 = 자산 3 x 각도 3)`);
-  const expect = ["boomchi", "coin", "hochi"].flatMap((a) => ["front", "side", "back"].map((p) => `${a}-${p}.png`)).sort();
+  const expect = ["menchi", "coin", "hochi"].flatMap((a) => ["front", "side", "back"].map((p) => `${a}-${p}.png`)).sort();
   ok(JSON.stringify(files) === JSON.stringify(expect), "파일명 <자산>-<각도>.png");
   for (const f of files) {
     const r = await alpha(readFileSync(join(out, f)));

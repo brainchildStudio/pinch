@@ -49,3 +49,23 @@
   - 종은 결 비교(클레이·글로시·글래스)가 안 됨. `pnpm icons` 를 돌리면 종이 Blender 판으로 되돌아옴(export-icons 에 종 예외 필요)
   - 일괄 내보내기는 주색·표정을 현재 장면 값 그대로 쓰지 않음(자산마다 기본 표정, 주색은 모델 안 맞으면 무시)
   - 이름 말고 견본 색 6개는 임의 값(하네스 토큰 아님)
+
+## 12-06 킬른 화면 구조 + 블루 톤
+- 사용자 결정: 「킬른 구조 가져오고 색만 블루톤」. 기준 시안 `.omc/samples/kiln-blue/kiln-blue.png`, 색은 같은 폴더 `blue.css` 값을 `src/app/theme.css` 토큰에 직접 넣음(주황 자리 `--accent` 는 블루 #4d6bff).
+- 옮김(킬른 읽기·복사만): `src/app/` 에 Wk3 -> `Pinch.tsx`, `Wk3Parts.tsx`, `Viewport3d.tsx`, `ViewGizmo.tsx`, `kit.tsx`·`kit.css`·`icons.tsx`·`theme.css`·`wk.css`·`wk3.css`. `src/lib/` 에 `checks.ts`(점수·점검, 테스트 포함)·`useHistory.ts`. `src/i18n/`(EN 기본, KO 전환, 쓰는 키 192개 + 핀치 전용 `p.*`).
+- 클래스 접두는 `.kiln-app` -> `.pinch-app`. 저장 키는 `pinch:lang`, `pinch:doc`.
+- 바꿈
+  - 맨 위 바: 로고·이름 Pinch, Screen/3D/Icon 전환·프로젝트 칩·작업 이름 바꾸기 뺌. 단계는 Import > Refine > Export(킬른의 Fire 는 굽기라 핀치 단어로 바꿈). 가운데 주소 칸은 `자산 이름 / 각도`
+  - Score·Issues·점검 탭 유지(배경은 팔레트 색만, 정면 시작, 그림자 0.4 이하, 1024 이상). 이유: 내보내기 전 점검이 핀치에도 의미 있고 기준 시안 구조가 같아짐. 「Bake」 단추는 `Export`(블루)로 바꿔 일괄 ZIP 내보내기에 연결. 점검에 걸리면 못 누름(「안전하게 고치기」로 풀림). PNG 한 장 내보내기는 점검과 무관하게 속성 탭에서 항상 가능. 맨 위 바에 `Share link`(장면 링크 복사) 추가
+  - 데이터: 킬른의 IndexedDB 프로젝트·작업·가져온 파일 저장을 뺌. 장면(`state`, 크기, 각도, 낸 표시)은 localStorage `pinch:doc` 에 400ms 모아 저장, 공유 링크(`#s=`)가 있으면 그것이 먼저. 왼쪽 「Import other 3D」의 glb 는 이번 방문 동안만 유지(새로 고치면 사라짐), 썸네일은 아이콘 대신 큐브
+  - 자산: `public/models` 마스코트 5(멘치 호치 붐치 단디 솔치 순서, 기본 선택 멘치) + 아이콘 12(Hunyuan 종 포함) + AI 가 만든 아이콘. 킬른 `public/samples` 는 안 가져옴
+  - 바닥 그림자(킬른 `shadow`, 기본 0.3)를 장면 상태에 추가. 내보내기 PNG 에도 찍힘. 썸네일 촬영(`?thumb=`)은 0
+  - 재질 결: 캐릭터와 가져온 파일은 `charFinish`(원본·클레이·글로시·글래스, 런타임), 결별 파일이 있는 아이콘은 `finish`(파일 교체), 종처럼 클레이뿐이면 칸을 숨김
+- 유지한 핀치 기능: 일괄 ZIP(⌘ 클릭 여러 자산 x 각도 여러 개 x 크기, 진행 표시), 애니메이션(클립·재생·프레임 내보내기), 되돌리기·다시하기(⌘Z, ⌘⇧Z, 하단 막대 버튼), 주색·표정·보기 기즈모, AI 탭(Claude/Codex, 장면 조작 + 새 아이콘 + 생성 아이콘 삭제 확인), 썸네일 촬영 모드(`pnpm thumbs`)
+- 뺌: 옛 화면(`App.tsx`, `components/*`, `app.css`, `tokens.css`), 배경 직접 고르는 색(점검이 「팔레트 밖」을 오류로 잡아서), 「배경색 넣기」 체크(단색 배경이면 넣고 투명이면 투명), `e2e/bench.ts`(`e2e/blue.ts` 가 대체)
+- 확인: `pnpm test` 70개 통과, `pnpm build` 통과, `node e2e/edit.ts`(되돌리기·팬·결 넷·애니메이션·ZIP 9장) 통과, `node e2e/blue.ts` 캡처 7장 `docs/shots/1206-blue/`. dev 는 이미 떠 있던 5199 서버로 `BASE=http://localhost:5199`
+- 남은 흠
+  - `wk.css`(1249줄)에 화면 작업대 전용 규칙이 그대로 남아 안 쓰는 선택자가 많음(정리 안 함)
+  - 가져온 glb 는 저장·썸네일 없음. AI 동작에 shadow·tint·face 없음
+  - `scripts/shots.ts` 는 옛 화면 기준이라 안 맞음
+  - 상태 막대 오른쪽 「Pinch palette」는 킬른 「Default style」 자리를 채운 문구일 뿐 실제 스타일 선택은 없음
