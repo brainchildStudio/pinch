@@ -2,17 +2,18 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { describeAction, parseActions, type Action } from '../lib/actions.ts'
 import type { Asset } from '../lib/assets.ts'
-import { health, startIcon, startScene, waitJob, type AgentId, type Health, type IconRound, type IconStyle } from '../lib/bridge.ts'
+import { planIcon, planScene, stepsAfterPick, stepsBeforePick, type StepId } from '../lib/aiplan.ts'
+import { health, listCandidates, startIcon, startPick, startScene, waitJob, type AgentId, type CandidateBatch, type Health, type IconRound, type IconStyle } from '../lib/bridge.ts'
 import type { Check } from '../lib/checks.ts'
 import type { SceneState } from '../lib/scene.ts'
 import { Icon, type IconName } from './icons'
 import { Button, Dot, Seg, Switch } from './kit'
 
 /** 접을 수 있는 구역 */
-export function Sec({ title, icon, right, children, open: init = true }: { title: string; icon?: IconName; right?: ReactNode; children: ReactNode; open?: boolean }) {
+export function Sec({ title, icon, right, children, open: init = true, target }: { title: string; icon?: IconName; right?: ReactNode; children: ReactNode; open?: boolean; target?: string }) {
   const [open, setOpen] = useState(init)
   return (
-    <section className="k3-sec">
+    <section className="k3-sec" data-ai-target={target}>
       <h5>
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Icon name={open ? 'chevD' : 'chevR'} size="s" />
@@ -65,7 +66,30 @@ export function CheckList({ checks, note }: { checks: Check<string>[]; note?: bo
   )
 }
 
-type Msg = { id: number; kind: 'me' | 'ai' | 'err'; text: string; list?: string[]; img?: string; rounds?: IconRound[] }
+type Msg = { id: number; kind: 'me' | 'ai' | 'err'; text: string; list?: string[]; img?: string; rounds?: IconRound[]; batch?: CandidateBatch }
+
+const STEP_LABEL: Record<StepId, () => string> = {
+  write: () => t('p.stepWrite'),
+  preview: () => t('p.stepPreview'),
+  pick: () => t('p.stepPick'),
+  review: () => t('p.stepReview'),
+  build: () => t('p.stepBuild'),
+  add: () => t('p.stepAdd'),
+}
+
+/** 단계 표시. 지난 단계는 채우고 지금 단계는 강조한다 */
+function Steps({ steps, now }: { steps: StepId[]; now: StepId | null }) {
+  const at = now ? steps.indexOf(now) : -1
+  return (
+    <ol className="k3-steps" data-testid="ai-steps">
+      {steps.map((s, i) => (
+        <li key={s} className={i < at ? 'is-done' : i === at ? 'is-now' : ''} aria-current={i === at ? 'step' : undefined}>
+          {STEP_LABEL[s]()}
+        </li>
+      ))}
+    </ol>
+  )
+}
 
 export interface AiPaneProps {
   state: SceneState
@@ -75,54 +99,118 @@ export interface AiPaneProps {
   onRecheck: () => void
   /** AI 가 만든 새 아이콘을 목록에 넣는다 */
   onIconCreated: (asset: Asset) => void
+  /** 후보 하나를 화면(뷰포트)에 임시로 띄운다. 형태 확인 토글을 그대로 쓸 수 있다 */
+  onPreviewCandidate: (asset: Asset) => void
 }
 
 /** AI 탭. 같은 컴퓨터의 연결 프로그램이 켜져 있을 때만 쓴다. 꺼져 있으면 있는 그대로 알린다 */
-export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCreated }: AiPaneProps) {
+export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCreated, onPreviewCandidate }: AiPaneProps) {
   const [agent, setAgent] = useState<AgentId>('claude')
   const [mode, setMode] = useState<'scene' | 'icon'>('scene')
   const [style, setStyle] = useState<IconStyle>('clay')
   const [review, setReview] = useState(true)
   const [text, setText] = useState('')
   const [log, setLog] = useState<Msg[]>([])
+  const [cands, setCands] = useState(3)
   const [stage, setStage] = useState<string | null>(null)
+  const [step, setStep] = useState<StepId | null>(null)
+  const [steps, setSteps] = useState<StepId[] | null>(null)
+  const [confirm, setConfirm] = useState<string | null>(null)
+  const [saved, setSaved] = useState<CandidateBatch[]>([])
+  const refreshSaved = () => void listCandidates().then(setSaved)
+  useEffect(() => {
+    if (h) refreshSaved()
+  }, [h])
+  const onStage = (st: string, sp?: StepId) => {
+    setStage(st)
+    if (sp) setStep(sp)
+  }
+  const plan = planIcon({ candidates: cands, review })
   const seq = useRef(0)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: 'end' })
-  }, [log, stage])
+  }, [log, stage, confirm])
   const push = (m: Omit<Msg, 'id'>) => setLog((l) => [...l, { ...m, id: ++seq.current }])
 
-  const send = async () => {
+  /** 보내기 전에 요약을 먼저 보여 준다 */
+  const send = () => {
     const prompt = text.trim()
     if (!prompt || stage) return
+    setConfirm(prompt)
+  }
+
+  const finishIcon = (job: { result?: unknown }) => {
+    const { asset, colorNote, notes, rounds } = job.result as { asset: Omit<Asset, 'kind' | 'generated'>; colorNote?: string; notes?: string[]; rounds?: IconRound[] }
+    const thumb = `${asset.thumb}?t=${Date.now()}`
+    onIconCreated({ ...asset, kind: 'icon', generated: true, thumb })
+    push({ kind: 'ai', text: t('p.iconAdded', { name: asset.name }), img: thumb, rounds: rounds?.length ? rounds : undefined, list: [...(colorNote ? [t('p.colorNote', { why: colorNote })] : []), ...(notes ?? [])] })
+  }
+
+  const run = async (prompt: string) => {
+    setConfirm(null)
     setText('')
     push({ kind: 'me', text: prompt })
     setStage(t('w3.sending'))
+    setStep(mode === 'icon' ? 'write' : null)
+    setSteps(mode === 'icon' ? (cands > 1 ? stepsBeforePick(plan.steps) : plan.steps) : null)
     try {
       if (mode === 'scene') {
         const id = await startScene(agent, state, assets, prompt)
-        const job = await waitJob(id, setStage)
+        const job = await waitJob(id, onStage)
         if (job.status === 'error') throw new Error(job.error)
         const { raw } = job.result as { raw: string }
         const { actions, errors } = parseActions(raw, assets.map((a) => a.id))
         if (actions.length) onApply(actions)
         push({ kind: 'ai', text: actions.length ? t('w3.applied', { n: actions.length }) : t('w3.noAction'), list: [...actions.map(describeAction), ...errors.map((e) => t('w3.skipped', { why: e }))] })
       } else {
-        const id = await startIcon(agent, prompt, assets.map((a) => a.id), { style, review })
-        const job = await waitJob(id, setStage)
+        const id = await startIcon(agent, prompt, assets.map((a) => a.id), { style, review, candidates: cands })
+        const job = await waitJob(id, onStage)
         if (job.status === 'error') throw new Error(job.error)
-        const { asset, colorNote, notes, rounds } = job.result as { asset: Omit<Asset, 'kind' | 'generated'>; colorNote?: string; notes?: string[]; rounds?: IconRound[] }
-        const thumb = `${asset.thumb}?t=${Date.now()}`
-        onIconCreated({ ...asset, kind: 'icon', generated: true, thumb })
-        push({ kind: 'ai', text: t('p.iconAdded', { name: asset.name }), img: thumb, rounds: rounds?.length ? rounds : undefined, list: [...(colorNote ? [t('p.colorNote', { why: colorNote })] : []), ...(notes ?? [])] })
+        const res = job.result as { phase?: string; batch?: CandidateBatch }
+        if (res.phase === 'pick' && res.batch) {
+          push({ kind: 'ai', text: t('p.candTitle', { n: res.batch.candidates.length }), batch: res.batch })
+          refreshSaved()
+        } else finishIcon(job)
       }
     } catch (e) {
       push({ kind: 'err', text: e instanceof Error ? e.message : String(e) })
     } finally {
       setStage(null)
+      setStep(null)
+      setSteps(null)
     }
   }
+
+  /** 고른 후보 하나만 검토와 만들기로 이어간다 */
+  const pick = async (b: CandidateBatch, i: number) => {
+    if (stage) return
+    setStage(t('w3.sending'))
+    const after = stepsAfterPick(planIcon({ candidates: 2, review: b.review }).steps)
+    setSteps(after)
+    setStep(after[0])
+    try {
+      const id = await startPick(b.id, i, assets.map((a) => a.id), b.review)
+      const job = await waitJob(id, onStage)
+      if (job.status === 'error') throw new Error(job.error)
+      finishIcon(job)
+      setLog((l) => l.map((m) => (m.batch?.id === b.id ? { ...m, batch: { ...m.batch, picked: i } } : m)))
+      refreshSaved()
+    } catch (e) {
+      push({ kind: 'err', text: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setStage(null)
+      setStep(null)
+      setSteps(null)
+    }
+  }
+
+  const view = (b: CandidateBatch, i: number) => {
+    const c = b.candidates[i]
+    onPreviewCandidate({ id: `cand-${b.id}-${i}`, name: c.name, kind: 'icon', files: { clay: c.glb }, thumb: c.sheet })
+  }
+
+  const planNow = mode === 'scene' ? planScene() : plan
 
   const off = h === null
   const agentOk = h ? h.agents[agent] : false
@@ -159,6 +247,16 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
                 { value: 'puffy' as const, label: t('p.stylePuffy') },
               ]}
             />
+            <Seg
+              label={t('p.cands')}
+              value={cands}
+              onChange={setCands}
+              options={[
+                { value: 1, label: '1' },
+                { value: 2, label: '2' },
+                { value: 3, label: '3' },
+              ]}
+            />
             <label className="k3-review">
               <Switch on={review} onChange={setReview} label={t('p.review')} />
               <span>{t('p.review')}</span>
@@ -188,13 +286,33 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
           <div key={m.id} className={`k3-msg is-${m.kind}`}>
             {m.text}
             {m.img && <img className="k3-aiimg" src={m.img} alt={t('p.iconPreview')} data-testid="ai-preview" />}
+            {m.batch && (
+              <div className="k3-cands" data-testid="ai-cands">
+                {m.batch.candidates.map((c, i) => (
+                  <figure key={i} className={`k3-cand ${m.batch!.picked === i ? 'is-picked' : ''}`}>
+                    <img src={c.sheet} alt={t('p.candSheet')} />
+                    <figcaption>
+                      <b>{c.name}</b>
+                      {m.batch!.picked === i && <span className="k-chip">{t('p.candPicked')}</span>}
+                    </figcaption>
+                    <div className="k3-cand-b">
+                      <Button small onClick={() => view(m.batch!, i)} data-testid={`cand-view-${i}`}>
+                        {t('p.candView')}
+                      </Button>
+                      <Button small variant="primary" disabled={!!stage} onClick={() => void pick(m.batch!, i)} data-testid={`cand-pick-${i}`}>
+                        {t('p.candPick')}
+                      </Button>
+                    </div>
+                  </figure>
+                ))}
+              </div>
+            )}
             {m.rounds && (
               <div className="k3-rounds" data-testid="ai-rounds">
                 {m.rounds.map((r, i) => (
                   <figure key={r.n} className="k3-round">
                     <figcaption>{r.n === 0 ? t('p.roundFirst') : t('p.roundFixed', { n: r.n })}</figcaption>
-                    <img src={r.front} alt={t('p.viewFront')} />
-                    <img src={r.three} alt={t('p.viewThree')} />
+                    <img src={r.sheet} alt={t('p.roundSheet')} />
                     <ul>
                       {r.issues.map((x, k) => (
                         <li key={k}>{x}</li>
@@ -215,9 +333,59 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
             )}
           </div>
         ))}
-        {stage && <div className="k3-msg">{t('w3.progress', { stage })}</div>}
+        {stage && (
+          <div className="k3-msg k3-working" data-testid="ai-working">
+            {steps ? <Steps steps={steps} now={step} /> : <span className="k3-stepone">{t('p.stepScene')}</span>}
+            {t('w3.progress', { stage })}
+          </div>
+        )}
+        {confirm && (
+          <div className="k3-confirm" data-testid="ai-confirm">
+            <b>{t('p.sumTitle')}</b>
+            <ul>
+              {mode === 'scene' ? (
+                <li>{t('p.sumScene', { min: planNow.minutes })}</li>
+              ) : (
+                <>
+                  {plan.candidates > 1 && <li>{t('p.sumCands', { n: plan.candidates })}</li>}
+                  <li>{plan.review ? t('p.sumReview', { n: plan.rounds }) : t('p.sumNoReview')}</li>
+                  <li>{t('p.sumCalls', { a: plan.agentCalls, m: plan.renders })}</li>
+                  <li>{t('p.sumTime', { min: plan.minutes })}</li>
+                </>
+              )}
+            </ul>
+            <div className="k3-confirm-b">
+              <Button small onClick={() => setConfirm(null)} data-testid="ai-cancel">
+                {t('p.sumCancel')}
+              </Button>
+              <Button small variant="primary" onClick={() => void run(confirm)} data-testid="ai-confirm-run">
+                {t('p.sumRun')}
+              </Button>
+            </div>
+          </div>
+        )}
         <div ref={end} />
       </div>
+      {mode === 'icon' && !off && (
+        <details className="k3-saved" data-testid="ai-saved">
+          <summary>
+            {t('p.savedTitle')} <span className="k-m">{saved.length}</span>
+          </summary>
+          {saved.length === 0 && <p className="k-note">{t('p.savedEmpty')}</p>}
+          <ul>
+            {saved.map((b) => (
+              <li key={b.id}>
+                <span>
+                  {b.prompt.length > 22 ? `${b.prompt.slice(0, 22)}...` : b.prompt} <em>{t('p.savedItem', { n: b.candidates.length })}</em>
+                </span>
+                <Button small onClick={() => push({ kind: 'ai', text: t('p.candTitle', { n: b.candidates.length }), batch: b })} data-testid="saved-open">
+                  {t('p.savedOpen')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="k3-compose">
         <textarea
           className="k-input"
@@ -227,9 +395,9 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
           aria-label={t('w3.aiSay')}
           disabled={off}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && void send()}
+          onKeyDown={(e) => e.key === 'Enter' && (e.metaKey || e.ctrlKey) && send()}
         />
-        <Button variant="primary" block icon="spark" disabled={off || !!stage || !text.trim() || !agentOk || (mode === 'icon' && !iconOk)} onClick={() => void send()} data-testid="ai-send">
+        <Button variant="primary" block icon="spark" disabled={off || !!stage || !!confirm || !text.trim() || !agentOk || (mode === 'icon' && !iconOk)} onClick={send} data-testid="ai-send">
           {stage ? t('w3.running') : mode === 'scene' ? t('w3.applyScene') : t('p.makeIcon')}
         </Button>
       </div>

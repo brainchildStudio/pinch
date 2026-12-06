@@ -974,7 +974,7 @@ html.thumb .pinch-app {
 .k-w3 .k3-round {
   margin: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 4px 6px;
   align-content: start;
 }
@@ -984,7 +984,7 @@ html.thumb .pinch-app {
 }
 .k-w3 .k3-round img {
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: 3;
   object-fit: contain;
   border-radius: var(--r-m);
   background: #fff;
@@ -992,4 +992,140 @@ html.thumb .pinch-app {
 .k-w3 .k3-round ul {
   grid-column: 1 / -1;
   margin: 0;
+}
+
+/* 형태 확인 토글 */
+.k-w3 .k3-vtool button.t.is-on {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* 보내기 전 요약, 진행 단계, 후보 고르기, 보관한 후보 */
+.k-w3 .k3-confirm {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-size: var(--fs-xs);
+}
+.k-w3 .k3-confirm ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.k-w3 .k3-confirm-b {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.k-w3 .k3-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+.k-w3 .k3-steps li {
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line-12);
+  color: var(--tx-98);
+  font-size: 11px;
+}
+.k-w3 .k3-steps li.is-done {
+  background: var(--ink-2f);
+}
+.k-w3 .k3-steps li.is-now {
+  background: var(--accent);
+  box-shadow: none;
+  color: #fff;
+  animation: k3-pulse 1.2s ease-in-out infinite;
+}
+.k-w3 .k3-stepone {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--accent);
+  animation: k3-pulse 1.2s ease-in-out infinite;
+}
+.k-w3 .k3-cands {
+  display: grid;
+  gap: 8px;
+  margin: 6px 0;
+}
+.k-w3 .k3-cand {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--r-m);
+  box-shadow: inset 0 0 0 1px var(--line-12);
+}
+.k-w3 .k3-cand.is-picked {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.k-w3 .k3-cand img {
+  width: 100%;
+  aspect-ratio: 3;
+  object-fit: contain;
+  border-radius: var(--r-m);
+  background: #fff;
+}
+.k-w3 .k3-cand figcaption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.k-w3 .k3-cand-b {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.k-w3 .k3-saved {
+  margin: 0 0 6px;
+  font-size: var(--fs-xs);
+}
+.k-w3 .k3-saved ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.k-w3 .k3-saved li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.k-w3 .k3-saved em {
+  font-style: normal;
+  color: var(--tx-98);
+}
+
+/* AI 가 건드린 구역을 잠깐 빛냄(루트의 data-ai-flash 에 구역 이름) */
+@keyframes k3-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes k3-flash {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 0 transparent;
+  }
+  20%,
+  70% {
+    box-shadow: inset 0 0 0 2px var(--accent), 0 0 14px var(--accent);
+  }
+}
+.k-w3[data-ai-flash~='angle'] [data-ai-target='angle'],
+.k-w3[data-ai-flash~='camera'] [data-ai-target='camera'],
+.k-w3[data-ai-flash~='bg'] [data-ai-target='bg'],
+.k-w3[data-ai-flash~='light'] [data-ai-target='light'],
+.k-w3[data-ai-flash~='asset'] [data-ai-target='asset'],
+.k-w3[data-ai-flash~='export'] [data-ai-target='export'],
+.k-w3[data-ai-flash]:not([data-ai-flash='']) [data-ai-target='any'] {
+  animation: k3-flash 2.4s ease-out;
+  border-radius: var(--r-m);
 }

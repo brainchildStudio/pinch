@@ -19,9 +19,10 @@ import './wk3.css'
 import { Icon } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
 import { AiPane, CheckList, Num, Sec, useBridge } from './Wk3Parts'
+import { actionTargets, type Target } from '../lib/aiplan.ts'
 import { HqRender } from './HqRender'
 import { ViewGizmo } from './ViewGizmo'
-import { Viewport3d, type AnimState, type ClipInfo, type ViewportHandle } from './Viewport3d'
+import { Viewport3d, NO_INSPECT, type Inspect, type AnimState, type ClipInfo, type ViewportHandle } from './Viewport3d'
 
 const steps = () => [t('w3.step1'), t('w3.step2'), t('w3.step3')]
 const rafs = (n: number) => new Promise<void>((ok) => (function tick(i: number) { i <= 0 ? ok() : requestAnimationFrame(() => tick(i - 1)) })(n))
@@ -142,6 +143,15 @@ function Workbench() {
   const [tween, setTween] = useState<SceneState['rotation'] | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [tab, setTab] = useState<'props' | 'check' | 'ai'>('props')
+  const [inspect, setInspect] = useState<Inspect>(NO_INSPECT)
+  const [aiFlash, setFlash] = useState<Target[]>([])
+  const flashTimer = useRef<number | undefined>(undefined)
+  /** AI 가 건드린 구역을 잠깐 빛낸다 */
+  const lightUp = (targets: Target[]) => {
+    window.clearTimeout(flashTimer.current)
+    setFlash(targets)
+    flashTimer.current = window.setTimeout(() => setFlash([]), 2400)
+  }
   const [toast, setToast] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [tip, setTip] = useState(false)
@@ -264,6 +274,7 @@ function Workbench() {
   // AI 동작은 장면에 적용하고, 내보내기는 그 장면이 그려진 뒤에 돌린다
   const [pending, setPending] = useState<{ sizes: ExportSize[]; name: string } | null>(null)
   const onApply = (actions: Action[]) => {
+    lightUp(actionTargets(actions))
     const r = applyActions(state, actions)
     commit(() => r.state)
     if (r.exports.length) setPending({ sizes: r.exports, name: exportFileName(r.state.assetId, r.state.rotation) })
@@ -540,7 +551,7 @@ function Workbench() {
   )
 
   return (
-    <div className="pinch-app k-wk k-w3">
+    <div className="pinch-app k-wk k-w3" data-ai-flash={aiFlash.join(' ')}>
       <header className="k-top">
         <div className="k-brand">
           <Icon name="pinch" />
@@ -590,7 +601,7 @@ function Workbench() {
       </header>
 
       <div className="k-main">
-        <aside className="k-left">
+        <aside className="k-left" data-ai-target="asset">
           <Panel title={t('w3.assets')} icon="shapes" className="k3-assets" right={<span className="k-chip"><Icon name="link" size="xs" />{t('p.thisDevice')}</span>}>
             <label className="k3-search">
               <Icon name="search" />
@@ -691,7 +702,7 @@ function Workbench() {
           </Panel>
         </aside>
 
-        <main className={`k-panel k3-center ${drop ? 'is-drop' : ''}`} aria-label={t('w3.view')} data-drop={t('w3.dropHere')} onDragOver={(e) => (e.preventDefault(), setDrop(true))} onDragLeave={() => setDrop(false)} onDrop={onDrop}>
+        <main data-ai-target="any" className={`k-panel k3-center ${drop ? 'is-drop' : ''}`} aria-label={t('w3.view')} data-drop={t('w3.dropHere')} onDragOver={(e) => (e.preventDefault(), setDrop(true))} onDragLeave={() => setDrop(false)} onDrop={onDrop}>
           <div className="k3-meta">
             {asset ? (
               <>
@@ -722,6 +733,7 @@ function Workbench() {
             onFaces={onFaces}
             onAnimTime={onAnimTime}
             onLoadError={() => setLoadFail(state.assetId)}
+            inspect={override ? NO_INSPECT : inspect}
             overlay={
               loaded && (!asset || loadFail) ? (
                 <div className="k3-empty" data-testid="empty-3d">
@@ -764,10 +776,20 @@ function Workbench() {
               <Icon name="redo" />
             </button>
             <i className="k-psep" />
+            <button type="button" className={`t ${inspect.shape ? 'is-on' : ''}`} aria-pressed={inspect.shape} title={t('p.insTip')} onClick={() => setInspect((i) => ({ ...i, shape: !i.shape }))} data-testid="ins-shape">
+              {t('p.insShape')}
+            </button>
+            <button type="button" className={`t ${inspect.wire ? 'is-on' : ''}`} aria-pressed={inspect.wire} title={t('p.insTip')} onClick={() => setInspect((i) => ({ ...i, wire: !i.wire }))} data-testid="ins-wire">
+              {t('p.insWire')}
+            </button>
+            <button type="button" className="t" title={t('p.insTip')} onClick={() => setInspect((i) => ({ ...i, spinKey: i.spinKey + 1 }))} data-testid="ins-spin">
+              {t('p.insSpin')}
+            </button>
+            <i className="k-psep" />
             <button type="button" className="t" title={t('w3.panTip')} disabled={state.pan.x === 0 && state.pan.y === 0} onClick={() => onChange({ pan: { x: 0, y: 0 } })} data-testid="fit">
               {t('w3.fit')}
             </button>
-            <span className="t k-m" data-testid="angle-read">
+            <span className="t k-m" data-testid="angle-read" data-ai-target="angle">
               Y {r.y}° X {r.x}° Z {r.z}°
             </span>
           </div>
@@ -801,7 +823,7 @@ function Workbench() {
         >
           {tab === 'props' && (
             <div className="k-rbody k3-body">
-              <Sec title={t('w3.angle')}>
+              <Sec title={t('w3.angle')} target="angle">
                 <div className="k3-row3">
                   <Num label="Y" value={r.y} min={-180} max={180} onChange={(v) => setRot('y', v)} />
                   <Num label="X" value={r.x} min={-180} max={180} onChange={(v) => setRot('x', v)} />
@@ -815,13 +837,13 @@ function Workbench() {
                   ))}
                 </div>
               </Sec>
-              <Sec title={t('w3.camera')} open={false}>
+              <Sec title={t('w3.camera')} open={false} target="camera">
                 <div className="k3-row2">
                   <Num label={t('w3.distance')} value={state.distance} min={LIMITS.distance.min} max={LIMITS.distance.max} step={0.1} onChange={(v) => onChange({ distance: Math.round(v * 100) / 100 })} />
                   <Num label={t('w3.fov')} value={state.fov} min={LIMITS.fov.min} max={LIMITS.fov.max} unit="°" onChange={(v) => onChange({ fov: v })} />
                 </div>
               </Sec>
-              <Sec title={t('w3.bg')}>
+              <Sec title={t('w3.bg')} target="bg">
                 <div className="k3-sw" role="group" aria-label={t('w3.bg')}>
                   {PALETTE.map((c) => {
                     const on = bg.mode === 'solid' && colorEq(bg.color, c)
@@ -831,7 +853,7 @@ function Workbench() {
                 </div>
                 <p className="k3-hint">{t('w3.styleOnly')}</p>
               </Sec>
-              <Sec title={t('w3.lightShadow')}>
+              <Sec title={t('w3.lightShadow')} target="light">
                 <div className="k3-seg" role="group" aria-label={t('w3.light')}>
                   {LIGHTS.map((l) => (
                     <button key={l.id} type="button" aria-pressed={state.light === l.id} className={state.light === l.id ? 'is-on' : ''} onClick={() => onChange({ light: l.id })}>
@@ -910,7 +932,7 @@ function Workbench() {
               <Sec title={t('w3.check')} right={open.length > 0 && asset ? <span className="k-chip">{open.length}</span> : undefined}>
                 {checkPanel}
               </Sec>
-              <Sec title={t('w3.expSize')}>{exportBlock}</Sec>
+              <Sec title={t('w3.expSize')} target="export">{exportBlock}</Sec>
             </div>
           )}
           {tab === 'check' && (
@@ -930,7 +952,7 @@ function Workbench() {
                 </dl>
               </div>
               {checkPanel}
-              <Sec title={t('w3.expSize')}>{exportBlock}</Sec>
+              <Sec title={t('w3.expSize')} target="export">{exportBlock}</Sec>
             </div>
           )}
           {tab === 'ai' && (
@@ -943,6 +965,12 @@ function Workbench() {
                 onRecheck={recheck}
                 onIconCreated={(a) => {
                   setAssets((l) => [...l, a])
+                  setKind('icon')
+                  onChange({ assetId: a.id })
+                  lightUp(['asset'])
+                }}
+                onPreviewCandidate={(a) => {
+                  setAssets((l) => (l.some((x) => x.id === a.id) ? l : [...l, a]))
                   setKind('icon')
                   onChange({ assetId: a.id })
                 }}

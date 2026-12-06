@@ -3,13 +3,18 @@ import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type 
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
 import { availableFaces, faceVisibility, type FaceId } from '../lib/face.ts'
-import { ACESFilmicToneMapping, AnimationMixer, Box3, CanvasTexture, Color, LinearSRGBColorSpace, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type BufferAttribute, type Material, type Mesh, type MeshStandardMaterial, NoToneMapping, type PerspectiveCamera as Cam, SRGBColorSpace } from 'three'
+import { ACESFilmicToneMapping, AnimationMixer, Box3, CanvasTexture, Color, LinearSRGBColorSpace, MathUtils, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial as StdMat, Object3D, Vector2, Vector3, type AnimationAction, type BufferAttribute, type Material, type Mesh, type MeshStandardMaterial, NoToneMapping, type PerspectiveCamera as Cam, SRGBColorSpace } from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { dragPan, dragRotation } from '../lib/gizmo.ts'
 import { planTint, retintVertex, type TintMaterial } from '../lib/tint.ts'
 import { TONE, WEB_LIGHTS } from '../lib/render-config.ts'
 import { LIMITS, clamp, type CharFinish, type LightId, type SceneState } from '../lib/scene.ts'
+
+/** 형태 확인 토글. 화면에서만 보이고 내보내기와 고퀄 렌더에는 들어가지 않는다. spinKey 는 한 바퀴 돌리기를 누를 때마다 오른다 */
+export type Inspect = { shape: boolean; wire: boolean; spinKey: number }
+export const NO_INSPECT: Inspect = { shape: false, wire: false, spinKey: 0 }
+type InspectBox = MutableRefObject<{ cfg: Inspect; suspend: boolean }>
 
 export type ViewportHandle = {
   exportPng(size: number): Promise<Blob>
@@ -278,13 +283,68 @@ function Lights({ id }: { id: LightId }) {
   )
 }
 
+const SHAPE_MAT = new StdMat({ color: '#cfcfd4', roughness: 0.85, metalness: 0 })
+const WIRE_MAT = new MeshBasicMaterial({ color: '#4d6bff', wireframe: true })
+const SPIN_SEC = 3.5
+
+/** 확인용 재질을 모델에서 걷어 낸다(원래 재질로) */
+function restoreInspect(root: Object3D | undefined) {
+  root?.traverse((o) => {
+    const mesh = o as Mesh
+    const u = mesh.userData
+    if (mesh.isMesh && u.inspMat && mesh.material === u.inspMat) mesh.material = u.inspOrig as Material | Material[]
+    if (mesh.isMesh) delete u.inspMat
+  })
+}
+
+/** 형태 확인: 재질을 균일한 클레이 회색이나 와이어로 바꾸고 한 바퀴 돌린다. 재질이 다시 깔려도 매 프레임 맞춘다 */
+function InspectFx({ box }: { box: InspectBox }) {
+  const { scene } = useThree()
+  const spin = useRef({ seen: 0, t: SPIN_SEC })
+  useFrame((_, dt) => {
+    const root = scene.getObjectByName(MODEL_NAME)
+    if (!root) return
+    const { cfg, suspend } = box.current
+    const want = !suspend && cfg.wire ? WIRE_MAT : !suspend && cfg.shape ? SHAPE_MAT : null
+    if (!want) restoreInspect(root)
+    else
+      root.traverse((o) => {
+        const mesh = o as Mesh
+        if (!mesh.isMesh) return
+        if (mesh.material !== mesh.userData.inspMat) mesh.userData.inspOrig = mesh.material
+        mesh.userData.inspMat = want
+        mesh.material = want
+      })
+    const sp = spin.current
+    if (cfg.spinKey !== sp.seen) {
+      sp.seen = cfg.spinKey
+      sp.t = 0
+    }
+    if (sp.t < SPIN_SEC) {
+      sp.t += dt
+      root.rotation.y = sp.t >= SPIN_SEC ? 0 : (sp.t / SPIN_SEC) * Math.PI * 2
+    }
+  })
+  return null
+}
+
 /** 화면 크기와 상관없이 size x size 정사각형으로 한 번 그려 PNG 로 만든다. 배경이 투명이면 알파가 그대로 남는다 */
-function Exporter({ handle, state }: { handle: MutableRefObject<ViewportHandle | null>; state: SceneState }) {
+function Exporter({ handle, state, box }: { handle: MutableRefObject<ViewportHandle | null>; state: SceneState; box: InspectBox }) {
   const { gl, scene, camera } = useThree()
   const stateRef = useRef(state)
   stateRef.current = state
   useLayoutEffect(() => {
-    handle.current = {
+    // 확인용 재질은 내보내는 동안만 치운다
+    const quiet = async <T,>(f: () => Promise<T>): Promise<T> => {
+      box.current.suspend = true
+      restoreInspect(scene.getObjectByName(MODEL_NAME))
+      try {
+        return await f()
+      } finally {
+        box.current.suspend = false
+      }
+    }
+    const raw: ViewportHandle = {
       async exportPng(size) {
         const cam = camera as Cam
         const prev = { size: gl.getSize(new Vector2()), pr: gl.getPixelRatio(), aspect: cam.aspect, color: gl.getClearColor(new Color()), alpha: gl.getClearAlpha() }
@@ -322,10 +382,11 @@ function Exporter({ handle, state }: { handle: MutableRefObject<ViewportHandle |
         }
       },
     }
+    handle.current = { exportPng: (n) => quiet(() => raw.exportPng(n)), exportGlb: () => quiet(() => raw.exportGlb()) }
     return () => {
       handle.current = null
     }
-  }, [gl, scene, camera, handle])
+  }, [gl, scene, camera, handle, box])
   return null
 }
 
@@ -358,11 +419,15 @@ interface Props {
   onFaces: (faces: FaceId[]) => void
   onAnimTime: (t: number) => void
   onLoadError: () => void
+  /** 형태 확인(재질 끄기, 와이어, 한 바퀴). 없으면 평소대로 */
+  inspect?: Inspect
   /** 파일을 놓을 수 있는 빈 화면 안내 등 프레임 위에 얹을 것 */
   overlay?: ReactNode
 }
 
-export function Viewport3d({ state, url, handleRef, loadedRef, onChange, anim, onClips, onFaces, onAnimTime, onLoadError, overlay, finish = null, bare = false }: Props) {
+export function Viewport3d({ state, url, handleRef, loadedRef, onChange, anim, onClips, onFaces, onAnimTime, onLoadError, overlay, inspect = NO_INSPECT, finish = null, bare = false }: Props) {
+  const box: InspectBox = useRef({ cfg: inspect, suspend: false })
+  box.current.cfg = inspect
   const stage = useRef<HTMLDivElement>(null)
   const stateRef = useRef(state)
   stateRef.current = state
@@ -453,7 +518,8 @@ export function Viewport3d({ state, url, handleRef, loadedRef, onChange, anim, o
           <LoadGuard key={url} onError={onLoadError}>
             <Suspense fallback={null}>{url && <Model key={url} url={url} state={state} finish={finish} anim={anim} onLoaded={onLoaded} onClips={onClips} onFaces={onFaces} onAnimTime={onAnimTime} />}</Suspense>
           </LoadGuard>
-          <Exporter handle={handleRef} state={state} />
+          <InspectFx box={box} />
+          <Exporter handle={handleRef} state={state} box={box} />
         </Canvas>
         {overlay}
       </div>
