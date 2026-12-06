@@ -1,0 +1,1033 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinch - AI designs it, Blender builds it</title>
+<link rel="icon" type="image/svg+xml" sizes="32x32" href="_shared/flat-32.svg">
+<link rel="icon" type="image/svg+xml" sizes="16x16" href="_shared/flat-16.svg">
+<link rel="apple-touch-icon" href="_shared/icon-180.png">
+<meta property="og:title" content="Pinch">
+<meta property="og:image" content="_shared/og-1200x630.png">
+<meta name="theme-color" content="#07080b">
+<style>
+@font-face{font-family:"Pretendard";src:url("a/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist";src:url("_shared/geist.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Geist Mono";src:url("_shared/geist-mono-latin-wght-normal.woff2") format("woff2");font-weight:100 900;font-display:swap}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:var(--f);color:var(--ink);background:var(--bg);line-height:1.55;overflow-x:hidden;-webkit-font-smoothing:antialiased;font-size:16px}
+html[lang=ko] body{word-break:keep-all}
+img{display:block;max-width:100%;-webkit-user-drag:none;user-select:none}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:6px}
+.wrap{width:min(1200px,100% - 64px);margin-inline:auto}
+h1,h2,h3{font-family:var(--fd);font-weight:var(--hw);letter-spacing:var(--ht);line-height:1.08}
+html[lang=ko] h1,html[lang=ko] h2,html[lang=ko] h3{font-weight:var(--hwk);letter-spacing:-.035em;line-height:1.22}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 24px;border-radius:var(--pill);font-weight:600;font-size:15.5px;letter-spacing:-.005em;background:var(--btn-bg);color:var(--btn-fg);border:1px solid var(--btn-bg);transition:opacity .2s,background .2s,border-color .2s,transform .2s}
+.btn:hover{opacity:.86}
+.btn:active{transform:translateY(1px)}
+.btn.soft{background:transparent;color:var(--ink);border-color:var(--line2)}
+.btn.soft:hover{opacity:1;border-color:var(--ink)}
+.btn.sm{height:38px;padding:0 16px;font-size:14px}
+
+.nav{position:fixed;z-index:50;top:0;left:0;right:0;height:64px;padding:0 max(32px,(100% - 1200px)/2);display:flex;align-items:center;gap:18px;background:var(--nav);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-family:var(--fd);font-weight:650;font-size:19px;letter-spacing:-.02em}
+.mk{display:block;width:30px;height:30px;border-radius:8px;background:#0b0b0d url("_shared/r1-icon-180.png") 50% 46%/200%}
+.nav nav{display:flex;gap:2px;margin-left:auto}
+.nav nav a{padding:8px 12px;border-radius:8px;font-weight:500;font-size:14px;color:var(--ink2);transition:color .2s}
+.nav nav a:hover{color:var(--ink)}
+.lang{display:flex;padding:3px;border-radius:var(--pill);border:1px solid var(--line)}
+.lang button{height:28px;padding:0 10px;border-radius:var(--pill);font-weight:600;font-size:12px;letter-spacing:.02em;color:var(--ink3);transition:background .2s,color .2s}
+.lang button[aria-pressed=true]{background:var(--on-bg);color:var(--on-fg)}
+
+.hero{position:relative;display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,.98fr);gap:56px;align-items:center;padding:128px max(32px,(100% - 1200px)/2) 84px;overflow:hidden}
+.hero .wrap{width:auto;margin:0;position:relative;z-index:2}
+.chip{display:inline-flex;align-items:center;gap:8px;font-family:var(--fm);font-weight:500;font-size:12.5px;letter-spacing:.01em;color:var(--ink2)}
+.chip i{font-style:normal;color:var(--acc-ink)}
+.hero h1{margin-top:22px;font-size:clamp(38px,4.8vw,70px)}
+html[lang=ko] .hero h1{font-size:clamp(36px,4.3vw,62px)}
+.hero h1 em{font-style:normal;color:var(--acc-ink)}
+.hero .sub{max-width:500px;margin-top:22px;font-size:clamp(16px,1.25vw,18px);color:var(--ink2);line-height:1.6}
+.hero .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:32px}
+.hero .note{margin-top:22px;font-size:13.5px;color:var(--ink3)}
+.stage{position:relative;z-index:2;height:clamp(400px,37vw,520px);border-radius:var(--r3);background:var(--stage);border:1px solid var(--line);box-shadow:var(--shadow2);overflow:hidden}
+.hill{position:absolute;left:50%;bottom:116px;width:44%;height:30px;transform:translateX(-50%);border-radius:50%;border:1px solid var(--line2);background:var(--floor)}
+.hochi{position:absolute;left:50%;bottom:112px;height:calc(100% - 176px);aspect-ratio:1;transform:translateX(-50%);cursor:pointer;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+.hochi .bob{position:absolute;inset:0;transform-origin:50% 92%}
+.hochi.squish .bob{animation:press .35s ease-out both}
+@keyframes press{0%{transform:scale(1)}40%{transform:scale(1.03,.96)}100%{transform:scale(1)}}
+.turn{position:absolute;inset:0}
+.turn img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0}
+.turn img.on{opacity:1}
+.hochi .shadow,.bubble{display:none}
+.dock{position:absolute;left:0;right:0;bottom:0;height:88px;display:flex;align-items:center;justify-content:center;gap:10px;border-top:1px solid var(--line);background:var(--dock)}
+.dock span{width:54px;height:54px;border-radius:var(--r1);display:grid;place-items:center;background:var(--tile);border:1px solid var(--line)}
+.dock span:first-child{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft)}
+.dock img{width:38px}
+
+.band{position:relative;padding:112px 0;border-top:1px solid var(--line)}
+#go{padding-bottom:36px}
+.head{text-align:center;margin-bottom:56px}
+.tag{display:inline-block;font-family:var(--fm);font-weight:600;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc-ink)}
+html[lang=ko] .tag{letter-spacing:.02em;font-size:13.5px}
+.head h2{margin-top:14px;font-size:clamp(30px,3.5vw,50px)}
+html[lang=ko] .head h2{font-size:clamp(28px,3.2vw,46px)}
+.head p{max-width:540px;margin:18px auto 0;font-size:clamp(15.5px,1.2vw,17.5px);color:var(--ink2)}
+
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--gap)}
+.card{position:relative;border-radius:var(--r);background:var(--card);border:1px solid var(--line);padding:28px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.pop{opacity:0;transform:translateY(14px)}
+.pop.in{animation:popin .6s cubic-bezier(.2,.7,.2,1) var(--i,0s) both}
+@keyframes popin{0%{opacity:0;transform:translateY(14px)}100%{opacity:1;transform:none}}
+.lab{font-family:var(--fm);font-weight:600;font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink3)}
+html[lang=ko] .lab{letter-spacing:.01em;font-size:13px}
+.card h3{margin-top:8px;font-size:clamp(20px,1.7vw,24px);line-height:1.2}
+html[lang=ko] .card h3{font-size:clamp(20px,1.65vw,23px);line-height:1.3}
+.card p{margin-top:8px;font-size:14.5px;color:var(--ink2);max-width:44ch}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{height:34px;padding:0 13px;border-radius:var(--pill);border:1px solid var(--line2);font-weight:550;font-size:13.5px;color:var(--ink2);transition:background .2s,color .2s,border-color .2s}
+.chips button:hover{border-color:var(--ink3);color:var(--ink)}
+.chips button[aria-pressed=true]{background:var(--on-bg);color:var(--on-fg);border-color:var(--on-line)}
+.art{position:relative;flex:1;display:grid;place-items:center;min-height:170px;margin:14px 0}
+.art img{width:min(100%,var(--w,170px))}
+.art img.boing,.rv img.boing,.peek.boing{animation:swap .3s ease-out}
+@keyframes swap{0%{opacity:.35;transform:scale(.985)}100%{opacity:1;transform:none}}
+
+.c-angle{grid-column:span 7;grid-row:span 2}
+.c-face,.c-fin{grid-column:span 5}
+.c-color,.c-bg,.c-move{grid-column:span 4}
+.c-check{grid-column:span 4}
+.c-out{grid-column:span 8}
+
+.c-angle .art{display:flex;align-items:center;justify-content:center;min-height:330px;cursor:grab;touch-action:pan-y;border-radius:var(--r2);background:var(--well);border:1px solid var(--line)}
+.c-angle .art:active{cursor:grabbing}
+.c-angle .turn{position:relative;inset:auto;flex:none;width:min(72%,310px);aspect-ratio:1}
+.c-angle .turn img{width:100%}
+.plate{position:absolute;left:50%;bottom:11%;width:min(46%,230px);height:30px;transform:translateX(-50%);border-radius:50%;border:1px solid var(--line2);background:var(--floor)}
+.deg,.hint{position:absolute;top:12px;height:28px;display:flex;align-items:center;padding:0 10px;border-radius:var(--pill);background:var(--card);border:1px solid var(--line);font-family:var(--fm);font-weight:550;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.deg{right:12px}.hint{left:12px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:var(--line2)}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:var(--line2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-7px;border-radius:50%;background:var(--acc);border:3px solid var(--thumb);box-shadow:0 0 0 1px var(--acc)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--acc);border:3px solid var(--thumb);box-shadow:0 0 0 1px var(--acc)}
+
+.sw{display:flex;gap:9px;flex-wrap:wrap}
+.sw button{width:26px;height:26px;border-radius:50%;background:var(--h);box-shadow:inset 0 0 0 1px var(--swline)}
+.sw button[aria-pressed=true]{outline:2px solid var(--acc);outline-offset:2px}
+.sw button.orig{background:conic-gradient(#f2a03d 0 50%,#f6efe2 0)}
+.c-bg .art{border-radius:var(--r2);background:var(--bgc,#dedede);transition:background .3s;border:1px solid var(--line)}
+.c-color .art,.c-bg .art,.c-move .art{min-height:190px}
+.c-color .art img,.c-bg .art img{width:min(100%,200px)}
+.c-bg .row{display:flex;flex-direction:column;gap:12px}
+.frames{position:relative;width:min(100%,200px);aspect-ratio:1}
+.frames img{position:absolute;inset:0;width:100%!important;height:100%;object-fit:contain;opacity:0}
+.frames img.on{opacity:1}
+.frames .clip{position:absolute;inset:0;display:none}
+.frames .clip.on{display:block}
+
+.score{display:flex;align-items:center;gap:18px;margin:22px 0 4px;flex-wrap:wrap}
+.ring{--p:93;width:76px;height:76px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--line2) 0)}
+.ring b{width:66px;height:66px;border-radius:50%;background:var(--cardflat);display:grid;place-items:center;font-family:var(--fd);font-weight:600;font-size:23px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ring.ok{background:conic-gradient(var(--acc) 100%,var(--line2) 0)}
+.list{display:flex;flex-direction:column;flex:1 1 100%;width:100%}
+.list li{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:13.5px;font-weight:500}
+.list li::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
+.list li.warn::before{background:none;box-shadow:inset 0 0 0 1.5px var(--ink3)}
+.list li i{font-style:normal}
+.list li span{margin-left:auto;font-family:var(--fm);font-size:12px;font-weight:600;color:var(--acc-ink);white-space:nowrap}
+.list li.warn span{color:var(--ink3)}
+.c-check .btn{align-self:flex-start;margin-top:auto}
+
+.c-out{gap:22px}
+.outs{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.out{border-radius:var(--r2);border:1px solid var(--line);padding:12px 12px 16px}
+.out .pic{height:128px;border-radius:calc(var(--r2) - 6px);display:grid;place-items:center;margin-bottom:14px;position:relative;overflow:hidden}
+.checker{background:var(--ck1) conic-gradient(var(--ck2) 25%,transparent 0 50%,var(--ck2) 0 75%,transparent 0) 0 0/18px 18px}
+.out .pic img{height:96px;width:auto}
+.out b{display:block;font-weight:600;font-size:15.5px;letter-spacing:-.01em;padding:0 4px}
+.out small{display:block;margin-top:3px;font-size:13px;color:var(--ink2);padding:0 4px}
+.stack{background:var(--well)}
+.stack img{position:absolute;height:76px!important}
+.stack img:nth-child(1){left:10%}.stack img:nth-child(2){left:50%;translate:-50% 0;z-index:2;height:92px!important}.stack img:nth-child(3){right:10%}
+.out .pic.hq{background:#10131c}
+.out .pic.hq img{width:100%;height:100%;object-fit:cover;object-position:50% 34%}
+
+.line{display:grid;grid-template-columns:4.3fr 5fr 3.5fr;gap:36px;align-items:stretch}
+.line>*,.more>*{min-width:0}
+.st{overflow:visible;transition:border-color .3s,box-shadow .3s}
+.st.on{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-soft),var(--shadow)}
+.st + .st::before{content:"";position:absolute;z-index:3;left:-33px;top:50%;width:28px;height:28px;margin-top:-14px;border-radius:50%;border:1px solid var(--line2);background:var(--cardflat) var(--arrow) center/14px no-repeat}
+.st .lab{display:flex;align-items:center;gap:10px}
+.st .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line2);color:var(--ink2);font-family:var(--fm);font-weight:600;font-size:11.5px;letter-spacing:0}
+.st.on .n{background:var(--acc);border-color:var(--acc);color:#fff}
+.say{margin-top:18px;min-height:48px;display:flex;align-items:center;padding:0 16px;border-radius:var(--r1);background:var(--field);border:1px solid var(--line2);font-weight:500;font-size:15.5px}
+.caret{display:inline-block;width:2px;height:1.1em;margin-left:2px;background:var(--acc);animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+.who{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:12px}
+.who span{padding:4px 10px;border-radius:var(--pill);border:1px solid var(--line2);font-weight:550;font-size:12.5px}
+.who small{font-size:12.5px;color:var(--ink3);margin-left:4px}
+.code{margin-top:14px;padding:14px 16px;border-radius:var(--r1);background:var(--codebg);border:1px solid var(--line);font:500 11.2px/1.7 var(--fm);color:var(--ink2);white-space:pre;overflow:hidden}
+.code b{font-weight:500;color:var(--acc-ink)}
+.code span{display:block;opacity:.22;transition:opacity .35s}
+.code span.in{opacity:1}
+.code em{display:block;margin-bottom:6px;white-space:normal;font-style:normal;font-family:var(--f);font-size:12px;font-weight:600;color:var(--ink3)}
+.code em small{font-weight:500}
+.rv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.rv figure{position:relative;border-radius:var(--r1);overflow:hidden;border:1px solid var(--line)}
+.rv img{width:100%;aspect-ratio:1;object-fit:cover}
+.rv figcaption{position:absolute;left:8px;top:8px;padding:3px 9px;border-radius:var(--pill);background:rgba(255,255,255,.92);color:#14161c;font-family:var(--fm);font-weight:600;font-size:11.5px}
+.st .chips{margin-top:14px}
+.looks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:18px}
+.looks small{flex-basis:100%;font-size:12.5px;font-weight:600;color:var(--ink3)}
+.looks span{padding:4px 10px;border-radius:var(--pill);border:1px solid var(--line);font-size:12.5px;font-weight:500;color:var(--ink2)}
+.fine{margin-top:auto;padding-top:16px;font-size:12.5px;color:var(--ink3)}
+.s3 .art{min-height:170px}.s3 .art img{width:min(100%,170px)}
+.sibs{display:flex;align-items:center;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
+.sibs img{width:40px;flex:none}
+.morehead{margin:88px 0 28px;text-align:center;font-size:clamp(22px,2.2vw,30px)}
+.more{display:grid;grid-template-columns:4fr 3.4fr 4.6fr;gap:var(--gap)}
+.mx p{margin-bottom:22px}
+.shot{margin-top:auto;border-radius:var(--r1);overflow:hidden;background:#10131c;border:1px solid var(--shotline)}
+.shot img{width:100%}
+.shot.small{padding:28px 16px;display:grid;place-items:center}
+.shot.small img{width:min(100%,290px);border-radius:8px}
+.files{display:flex;gap:6px;align-items:center;margin-top:12px;font:500 12.5px var(--fm)}
+.files span{padding:4px 10px;border-radius:var(--pill);border:1px solid var(--line2)}
+.files i{font-style:normal;color:var(--ink3);margin-left:4px}
+.bridge{display:flex;align-items:center;gap:14px;max-width:860px;margin:28px auto 0;padding:16px 22px;border-radius:var(--r2);border:1px solid var(--line);background:var(--card);font-size:14px;color:var(--ink2)}
+.bridge::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
+.bridge code{padding:2px 7px;border-radius:6px;background:var(--codebg);border:1px solid var(--line);font:500 13px var(--fm);color:var(--ink);white-space:nowrap}
+
+.crew{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap)}
+.pal{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:var(--r);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);padding:10px 10px 18px;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 8px}
+.pal .pod{grid-column:1/-1;height:clamp(150px,15vw,200px);border-radius:calc(var(--r) - 8px);background:var(--well);display:grid;place-items:center;margin-bottom:16px;overflow:hidden}
+.pal img{height:78%;width:auto;transition:transform .3s ease-out}
+.pal:hover img{transform:translateY(-4px)}
+.pal.boing img{animation:press .35s ease-out both}
+.pal b{font-weight:600;font-size:16px;letter-spacing:-.01em;padding-left:8px}
+.pal small{font-size:13px;color:var(--ink3);padding-right:8px}
+.shelf{margin-top:var(--gap);overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.shelf .track{display:flex;gap:10px;width:max-content;animation:slide 70s linear infinite}
+.shelf:hover .track{animation-play-state:paused}
+.shelf .tile{width:84px;height:84px;flex:none;border-radius:var(--r1);background:var(--card);border:1px solid var(--line);display:grid;place-items:center}
+.shelf .tile img{width:52px}
+@keyframes slide{to{transform:translateX(-50%)}}
+.shelfnote{text-align:center;margin-top:24px;font-size:14px;color:var(--ink3)}
+
+.frame{position:relative;max-width:1080px;margin:0 auto;padding:8px;border-radius:var(--r3);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow2)}
+.frame>img.cap{width:100%;border-radius:calc(var(--r3) - 8px);aspect-ratio:2880/1800;background:#10131c}
+.frame .stk{display:none}
+
+.final{position:relative;border-radius:var(--r3);background:var(--fin-bg);color:var(--fin-fg);border:1px solid var(--fin-line);padding:76px 40px 0;text-align:center;overflow:hidden}
+.final h2{font-size:clamp(30px,3.8vw,54px)}
+.final p{margin-top:14px;font-size:15.5px;opacity:.72}
+.final .btn{margin-top:28px;background:var(--fin-btn);color:var(--fin-btn-fg);border-color:var(--fin-btn)}
+.final .btn:hover{opacity:.88}
+.final .peek{width:150px;margin:36px auto -4px;cursor:pointer}
+.final .dot{display:none}
+footer{margin-top:40px;padding-top:24px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:13.5px;color:var(--ink3)}
+footer .logo{font-size:16px;color:var(--ink);margin-right:auto}
+footer .mk{width:24px;height:24px;border-radius:6px}
+footer a:hover{color:var(--ink)}
+footer .sp{display:none}
+
+@media(max-width:1000px){
+  .hero{grid-template-columns:1fr;gap:40px;padding-top:112px}
+  .stage{height:400px}
+  .c-angle,.c-face,.c-fin,.c-check,.c-out{grid-column:span 12}
+  .line,.more{grid-template-columns:1fr}.line{gap:40px}
+  .st + .st::before{left:50%;top:-34px;margin:0 0 0 -14px;rotate:90deg}
+  .c-color,.c-bg{grid-column:span 6}.c-move{grid-column:span 12}
+}
+@media(max-width:720px){
+  .wrap{width:calc(100% - 40px)}
+  .nav{padding:0 20px;gap:10px;height:58px}.nav nav{display:none}.lang{margin-left:auto}
+  .hero{padding:96px 20px 56px;gap:32px}
+  .hero h1{font-size:36px}html[lang=ko] .hero h1{font-size:34px}
+  .hero .sub{font-size:15.5px;margin-top:16px}
+  .hero .cta{margin-top:24px}
+  .btn{height:48px;padding:0 20px;font-size:15px}
+  .stage{height:330px}
+  .dock{height:72px;gap:8px}.dock span{width:44px;height:44px}.dock img{width:30px}
+  .hill{bottom:94px}.hochi{bottom:92px;height:calc(100% - 128px)}
+  .band{padding:72px 0}
+  .head{margin-bottom:36px}
+  .bento{display:flex;flex-direction:column}
+  .card{padding:22px}
+  .c-angle .art{min-height:270px}
+  .code{font-size:10.4px;padding:12px}
+  .bridge{align-items:flex-start;padding:16px 18px}.bridge::before{margin-top:7px}
+  .morehead{margin-top:56px}
+  .chip{font-size:11px;gap:5px}
+  .outs{grid-template-columns:1fr}
+  .out{display:grid;grid-template-columns:104px 1fr;gap:0 12px;align-items:center;padding:10px}
+  .out .pic{height:88px;margin:0;grid-row:span 2}.out .pic img{height:68px}.out b{align-self:end}.out small{align-self:start}
+  .stack img{height:52px!important}.stack img:nth-child(2){height:62px!important}
+  .crew{grid-template-columns:repeat(2,1fr)}
+  .pal .pod{height:130px}
+  .shelf .tile{width:72px;height:72px}.shelf .tile img{width:44px}
+  .final{padding:52px 22px 0}
+  footer .logo{flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .pop{opacity:1;transform:none}.code span{opacity:1}
+  html{scroll-behavior:auto}
+}
+
+:root{
+  --f:"Geist","Pretendard",system-ui,sans-serif;--fd:var(--f);--fm:"Geist Mono","Pretendard",ui-monospace,monospace;
+  --hw:550;--hwk:700;--ht:-.04em;
+  --bg:#07080b;--card:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.022));--cardflat:#111318;--well:rgba(255,255,255,.035);--field:rgba(0,0,0,.35);--codebg:rgba(0,0,0,.32);
+  --stage:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.02));--dock:rgba(0,0,0,.28);--tile:rgba(255,255,255,.05);--floor:rgba(255,255,255,.04);
+  --ink:#f1f2f6;--ink2:#a4a8b6;--ink3:#6c7081;--line:rgba(255,255,255,.09);--line2:rgba(255,255,255,.16);--swline:rgba(255,255,255,.22);--shotline:rgba(255,255,255,.08);
+  --acc:#7488ff;--acc-ink:#a9b6ff;--acc-soft:rgba(116,136,255,.2);
+  --btn-bg:#f1f2f6;--btn-fg:#07080b;--on-bg:rgba(116,136,255,.18);--on-fg:#c5ceff;--on-line:rgba(116,136,255,.55);--thumb:#0c0d12;
+  --nav:rgba(7,8,11,.72);
+  --r:20px;--r1:12px;--r2:14px;--r3:28px;--pill:999px;--gap:16px;
+  --shadow:inset 0 1px 0 rgba(255,255,255,.07);--shadow2:inset 0 1px 0 rgba(255,255,255,.1),0 40px 80px -40px #000;
+  --ck1:#15171d;--ck2:#1e2129;
+  --fin-bg:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));--fin-fg:#f1f2f6;--fin-line:rgba(255,255,255,.09);--fin-btn:#7488ff;--fin-btn-fg:#07080b;
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a4a8b6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h13M13 6l6 6-6 6'/%3E%3C/svg%3E");
+}
+.hero::before{content:"";position:absolute;z-index:0;right:max(-6%,(100% - 1500px)/2);top:8%;width:min(820px,64%);aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(116,136,255,.42),rgba(92,112,242,.16) 46%,transparent 72%);filter:blur(24px);pointer-events:none}
+.stage{backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px)}
+.stage::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(140deg,rgba(255,255,255,.1),transparent 34%);pointer-events:none}
+.hero .cta .btn:first-child{background:var(--acc);border-color:var(--acc);color:#07080b}
+.ring b{background:#101216}
+.c-bg .art{border-color:rgba(255,255,255,.14)}
+.st + .st::before{background-color:#101216}
+.final .peek{filter:drop-shadow(0 -10px 40px rgba(116,136,255,.0))}
+@media(max-width:1000px){.hero::before{right:-20%;top:auto;bottom:-4%;width:120%}}
+/* ===== S2 전용: 브랜드 마크, 만드는 과정 시연, 움직임 =====
+   원칙: transform·opacity 위주, 감속은 --e 하나, 튀는 움직임 없음.
+   prefers-reduced-motion 은 뼈대의 전역 규칙이 animation·transition 을 끄고, JS 가 끝 상태로 세운다. */
+:root{
+  --e:cubic-bezier(.16,1,.3,1);
+  --btn-bg:#f4f1ea;--hot:#a9b6ff;--candy:#5c70f2;--candy-mid:#3145b1;--candy-deep:#1c308d;--milk:#f4f1ea;--edge:#9aa8ff;
+}
+
+/* 마크: 투명 유리구슬 */
+.mk{position:relative;overflow:hidden;width:28px;height:28px;border-radius:50%;background:url("_shared/mark-66.png") center/contain no-repeat;background-image:image-set(url("_shared/mark-44.png") 1x,url("_shared/mark-66.png") 2x,url("_shared/mark-132.png") 3x)}
+footer .mk{width:22px;height:22px;border-radius:50%;background-image:image-set(url("_shared/mark-22.png") 1x,url("_shared/mark-44.png") 2x,url("_shared/mark-66.png") 3x)}
+.mk::after,.orb::after{content:"";position:absolute;inset:-10%;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.5) 50%,transparent 62%);transform:translateX(-130%);animation:gloss 9s ease-in-out 2s infinite}
+@keyframes gloss{0%,80%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+footer .mk::after{animation:none}
+
+/* 첫 화면 순차 등장: 글 → 버튼 → 무대 */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes stagein{from{opacity:0;transform:translateY(20px) scale(.985)}to{opacity:1;transform:none}}
+.nav{animation:fade 1s ease-out both}
+.hero .chip{animation:rise .9s var(--e) .1s both}
+.hero h1{animation:rise 1s var(--e) .2s both}
+.hero .sub{animation:rise 1s var(--e) .34s both}
+.hero .cta{animation:rise 1s var(--e) .46s both}
+.hero .note{animation:rise 1s var(--e) .58s both}
+.stage{animation:stagein 1.3s var(--e) .55s both}
+
+/* 무대 뒤 빛: 바닥 빛은 천천히 숨 쉬고 마우스를 조금 따라감. 안쪽 빛은 시연 단계에 맞춰 밝아짐 */
+.hero::before{background:radial-gradient(closest-side,rgba(116,136,255,.4),rgba(92,112,242,.17) 44%,rgba(49,69,177,.06) 62%,transparent 74%);translate:var(--gx,0px) var(--gy,0px);animation:fade 2.4s ease-out .3s both,breathe 10s ease-in-out 2.7s infinite;will-change:transform}
+@keyframes breathe{0%,100%{scale:1}50%{scale:1.08}}
+.hero::after{content:"";position:absolute;z-index:0;right:max(-6%,(100% - 1500px)/2);top:8%;width:min(820px,64%);aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(169,182,255,.3),rgba(116,136,255,.1) 40%,transparent 62%);opacity:var(--go,.6);translate:calc(var(--gx,0px)*1.6) calc(var(--gy,0px)*1.6);transition:opacity 1.6s ease-out;pointer-events:none}
+
+/* 흐름 줄(문장 → AI → Blender → 3D 아이콘 → PNG): 시연과 같이 한 칸씩 켜짐 */
+.hero .chip b{font-weight:500;transition:color .5s ease-out,text-shadow .5s ease-out}
+.hero.demo .chip b{color:var(--ink3)}
+.hero.demo .chip b.was{color:var(--ink2)}
+.hero.demo .chip b.on{color:#fff;text-shadow:0 0 18px rgba(169,182,255,.85)}
+
+/* 무대: 문장 입력 → 설계 → Blender 가 아래부터 빚음 → 결 → 투명 PNG */
+.stage .hochi{display:none}
+.pr{position:absolute;z-index:3;left:20px;right:20px;top:20px;height:46px;display:flex;align-items:center;gap:12px;padding:0 16px;border-radius:var(--r1);background:rgba(0,0,0,.36);border:1px solid var(--line2);font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;transition:border-color .6s ease-out}
+.pr::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
+.pr .caret{margin-left:-10px}
+.stage[data-ph=type] .pr{border-color:rgba(116,136,255,.55)}
+.stage:not([data-ph=type]) .pr .caret{opacity:0;animation:none}
+.cv{position:absolute;left:0;right:0;top:66px;bottom:88px;display:grid;place-items:center;transition:opacity .5s ease-out}
+.cv>*{grid-area:1/1}
+.ck{width:min(58%,268px);aspect-ratio:1;border-radius:20px;border:1px solid var(--line2);background:var(--ck1) conic-gradient(var(--ck2) 25%,transparent 0 50%,var(--ck2) 0 75%,transparent 0) 0 0/20px 20px;opacity:0;transform:scale(.97);transition:opacity .8s ease-out,transform 1s var(--e)}
+.dsg{font:500 12.5px/1.8 var(--fm);color:var(--ink2);white-space:pre}
+.dsg span{display:block;opacity:0;transform:translateY(6px);transition:opacity .35s ease-out,transform .35s ease-out}
+.dsg b{font-weight:500;color:var(--acc-ink)}
+.stage[data-ph=ai] .dsg span{opacity:1;transform:none;transition:opacity .5s ease-out calc(var(--k)*.2s),transform .7s var(--e) calc(var(--k)*.2s)}
+.obj{position:relative;width:min(50%,232px);aspect-ratio:1;overflow:hidden}
+.obj img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ghost{filter:brightness(0) invert(1);opacity:0;transition:opacity .5s ease-out}
+.stage[data-ph=build] .ghost{opacity:.07}
+.rev{position:absolute;inset:0;overflow:hidden;transform:translateY(100%)}
+.rev>div{position:absolute;inset:0;transform:translateY(-100%)}
+.rev::before{content:"";position:absolute;z-index:2;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,var(--hot) 20%,#fff 50%,var(--hot) 80%,transparent);box-shadow:0 0 14px 2px rgba(169,182,255,.7);opacity:0;transition:opacity .5s ease-out}
+.stage[data-ph=build] .rev,.stage[data-ph=build] .rev>div{transform:none;transition:transform 2.1s linear}
+.stage[data-ph=build] .rev::before{opacity:1;transition:none}
+.stage[data-ph=done] .rev,.stage[data-ph=done] .rev>div,.stage[data-ph=png] .rev,.stage[data-ph=png] .rev>div,.stage[data-ph=out] .rev,.stage[data-ph=out] .rev>div,.stage:not([data-ph]) .rev,.stage:not([data-ph]) .rev>div{transform:none}
+.g2{opacity:0}
+.stage[data-ph=done] .g2,.stage[data-ph=png] .g2,.stage[data-ph=out] .g2,.stage:not([data-ph]) .g2{opacity:1;transition:opacity 1s ease-out .8s}
+.stage[data-ph=png] .ck,.stage[data-ph=out] .ck{opacity:1;transform:none}
+.stage .hill{bottom:130px;opacity:0;transition:opacity .7s ease-out}
+.stage[data-ph=build] .hill,.stage[data-ph=done] .hill,.stage:not([data-ph]) .hill{opacity:1}
+.stage[data-ph=out] .cv{opacity:0}
+.stage[data-ph=out] #hsay{opacity:0;transition:opacity .4s ease-out}
+.stp{position:absolute;z-index:3;left:20px;bottom:102px;font:600 11.5px var(--fm);letter-spacing:.07em;text-transform:uppercase;color:var(--acc-ink)}
+html[lang=ko] .stp{letter-spacing:.01em;font-size:12.5px}
+.bar{position:absolute;z-index:3;left:0;right:0;bottom:88px;height:1px;background:linear-gradient(90deg,var(--acc),var(--hot));transform:scaleX(0);transform-origin:0 50%;transition:opacity .4s ease-out}
+.stage[data-ph=out] .bar{opacity:0}
+
+/* 독: 고른 칸으로 테두리가 미끄러짐. 새로 만든 아이콘은 완성 때 목록에 들어옴 */
+html.js2 .dock span:first-child{border-color:var(--line);box-shadow:none}
+.dock{z-index:2}
+.dock span{position:relative;cursor:pointer;transition:background .4s ease-out}
+.dock span:hover{background:rgba(255,255,255,.09)}
+.dock img{transition:opacity .7s ease-out,transform .9s var(--e)}
+.dock span.new img{opacity:0;transform:scale(.9)}
+.dock .sel{position:absolute;left:0;top:50%;width:var(--sw,54px);height:var(--sw,54px);margin-top:calc(var(--sw,54px)/-2);border-radius:var(--r1);background:none;border:1px solid var(--acc);box-shadow:0 0 0 3px var(--acc-soft),0 0 26px -4px rgba(116,136,255,.65);transform:translateX(var(--sx,0px));transition:transform .8s var(--e);pointer-events:none}
+
+.pal,.bridge{position:relative}
+/* 유리 테두리: 마우스 가까운 쪽이 밝아짐 (마우스 기기에서만) */
+.rim{position:absolute;z-index:4;inset:0;border-radius:inherit;padding:1px;pointer-events:none;opacity:0;transition:opacity .6s ease-out;background:radial-gradient(280px circle at var(--mx,-999px) var(--my,-999px),rgba(200,208,255,.95),rgba(154,168,255,.35) 42%,transparent 70%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+html.fine .rim.near{opacity:1}
+
+/* 버튼: 눌림 대신 빛 */
+.btn{transition:background .35s ease-out,border-color .35s ease-out,color .35s ease-out,box-shadow .45s ease-out,transform .2s ease-out}
+.btn:hover{opacity:1;box-shadow:0 8px 28px -10px rgba(244,241,234,.55)}
+.hero .cta .btn:first-child:hover,.final .btn:hover{opacity:1;background:var(--hot);border-color:var(--hot);box-shadow:0 0 0 1px rgba(169,182,255,.35),0 10px 36px -8px rgba(116,136,255,.8)}
+.hero .cta .btn.soft:hover{border-color:rgba(154,168,255,.6);background:rgba(116,136,255,.08);box-shadow:inset 0 0 22px -8px rgba(116,136,255,.7)}
+.nav nav a{transition:color .3s ease-out}
+.chips button,.lang button{transition:background .35s ease-out,color .35s ease-out,border-color .35s ease-out}
+.sw button{transition:outline-color .3s ease-out,transform .4s var(--e);outline:2px solid transparent;outline-offset:2px}
+.sw button:hover{transform:scale(1.08)}
+
+/* 섹션 사이 선: 들어올 때 가운데서 양쪽으로 그어짐 */
+html.mo .band{border-top-color:transparent}
+html.mo .band::before{content:"";position:absolute;left:0;right:0;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.1) 14%,rgba(116,136,255,.8) 50%,rgba(255,255,255,.1) 86%,transparent);transform:scaleX(0);transition:transform 1.8s var(--e)}
+html.mo .band.lit::before{transform:scaleX(1)}
+
+/* 스크롤 등장: 조금 올라오며 또렷해짐 */
+.pop{transform:translateY(20px)}
+.pop.in{animation:popin 1s var(--e) var(--i,0s) both}
+@keyframes popin{0%{opacity:0;transform:translateY(20px)}100%{opacity:1;transform:none}}
+
+/* 눌렀을 때·바꿨을 때: 찌그러짐 없이 살짝 가라앉았다 돌아옴 */
+@keyframes press{0%{transform:scale(1)}35%{transform:scale(.975)}100%{transform:scale(1)}}
+.pal.boing img{animation:press .5s ease-out both}
+@keyframes swap{0%{opacity:0;transform:scale(.985)}100%{opacity:1;transform:none}}
+.art img.boing,.rv img.boing,.peek.boing{animation:swap .6s var(--e)}
+.pal img{transition:transform .6s var(--e)}
+.pal .pod{transition:background .5s ease-out}
+.pal:hover .pod{background:rgba(116,136,255,.08)}
+
+/* AI + Blender 섹션: 지금 단계의 카드만 밝고, 윗선이 단계 길이만큼 그어짐 */
+.st{transition:border-color .6s ease-out,box-shadow .8s ease-out,opacity .7s ease-out}
+#line:has(.st.on) .st:not(.on){opacity:.6}
+.st.on{border-color:rgba(116,136,255,.55);box-shadow:0 0 0 1px rgba(116,136,255,.16),0 30px 80px -34px rgba(116,136,255,.6),var(--shadow)}
+.st::after{content:"";position:absolute;z-index:3;left:22px;right:22px;top:-1px;height:1px;background:linear-gradient(90deg,var(--acc),var(--hot) 70%,#fff);transform:scaleX(0);transform-origin:0 50%;opacity:0;transition:opacity .5s ease-out}
+.st.on::after{opacity:1;transform:scaleX(1);transition:transform var(--dur,4s) linear,opacity .3s ease-out}
+.st.s1{--dur:4.3s}.st.s2{--dur:5.3s}.st.s3{--dur:2.6s}
+.st + .st::before{transition:border-color .6s ease-out,box-shadow .6s ease-out}
+.st + .st.on::before{border-color:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
+.st .n{transition:background .5s ease-out,border-color .5s ease-out,color .5s ease-out}
+.say{transition:border-color .6s ease-out}
+.st.on .say{border-color:rgba(116,136,255,.5)}
+.code span{transform:translateX(-4px);transition:opacity .5s ease-out,transform .7s var(--e)}
+.code span.in{transform:none}
+.rv figure::after{content:"";position:absolute;left:0;right:0;top:0;height:42%;background:linear-gradient(180deg,transparent,rgba(169,182,255,.14) 94%,rgba(210,216,255,.8));opacity:0;transform:translateY(-100%);pointer-events:none}
+.rv figure:has(img.boing)::after{animation:scan 1s ease-out}
+@keyframes scan{0%{opacity:1;transform:translateY(-100%)}85%{opacity:1}100%{opacity:0;transform:translateY(240%)}}
+.rv img.boing{animation-duration:1s}
+.s3 .art::before{content:"";position:absolute;left:50%;top:50%;width:74%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(closest-side,rgba(116,136,255,.34),transparent 70%);opacity:0;transition:opacity 1.4s ease-out}
+.s3.on .art::before{opacity:1}
+.s3 .art img{position:relative}
+
+/* 끝: 큰 유리구슬과 아래 빛 */
+.final::before{content:"";position:absolute;left:50%;bottom:-46%;width:min(760px,120%);aspect-ratio:1;translate:-50% 0;border-radius:50%;background:radial-gradient(closest-side,rgba(116,136,255,.36),rgba(49,69,177,.12) 50%,transparent 72%);opacity:0;transition:opacity 2.2s ease-out .3s;pointer-events:none}
+.final.seen::before{opacity:1}
+.final>:not(.rim){position:relative}
+.final .peek{display:none}
+.orb{position:relative;display:block;width:168px;aspect-ratio:1;margin:30px auto 44px;border-radius:50%;overflow:hidden;background:url("_shared/mark-440.png") center/contain no-repeat}
+.orb::after{animation-delay:1s;animation-duration:7s}
+
+@media(max-width:1000px){.hero::after{right:-20%;top:auto;bottom:-4%;width:120%}}
+@media(max-width:720px){
+  .stage .hill{bottom:94px}
+  .pr{left:14px;right:14px;top:14px;height:42px;font-size:14px;padding:0 14px}
+  .cv{top:56px;bottom:72px}
+  .obj{width:min(46%,168px)}.ck{width:min(52%,190px);border-radius:16px}
+  .dsg{font-size:11px}
+  .stp{left:14px;bottom:82px}.bar{bottom:72px}
+  .orb{width:132px;margin:24px auto 36px}
+}
+/* 터치 기기: 유리 뒤 흐림을 빼서 가볍게 (뒤에 있는 건 이미 흐린 빛뿐) */
+@media(hover:none){.stage{backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){.pop{transform:none}.code span{transform:none}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <a class="logo" href="#top" aria-label="Pinch"><i class="mk"></i>Pinch</a>
+  <nav aria-label="Sections">
+    <a href="#make">AI + Blender</a>
+    <a href="#play" data-t="n1"></a>
+    <a href="#crew" data-t="n2"></a>
+    <a href="#editor" data-t="n3"></a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="en" aria-pressed="true">EN</button>
+    <button type="button" data-lang="ko" aria-pressed="false">KO</button>
+  </div>
+  <a class="btn sm" href="#" data-t="open"></a>
+</header>
+
+<main id="top">
+<section class="hero">
+
+  <div class="wrap">
+    <span class="chip flow" data-t="chip"></span>
+    <h1 data-t="h1"></h1>
+    <p class="sub" data-t="sub"></p>
+    <div class="cta">
+      <a class="btn" href="#" data-t="open"></a>
+      <a class="btn soft" href="#make" data-t="cta2"></a>
+    </div>
+    <p class="note" data-t="note"></p>
+  </div>
+  <div class="stage">
+    <div class="hill"></div>
+    <div class="dock" aria-hidden="true"><span><img src="a/img/i-gift-gloss.webp" alt=""></span><span><img src="a/img/i-coin-glass.webp" alt=""></span><span><img src="a/img/gen-puffy-alarm-bell.webp" alt=""></span><span><img src="a/img/i-piggy-gloss.webp" alt=""></span><span><img src="a/img/gen-puffy-heart-glow.webp" alt=""></span><span><img src="a/img/i-home-glass.webp" alt=""></span></div>
+    <div class="pr" aria-hidden="true"><span id="hsay"></span><i class="caret"></i></div>
+    <div class="cv" aria-hidden="true">
+      <i class="ck"></i>
+      <pre class="dsg"><span style="--k:0">{ <b>"id"</b>: "puffy-alarm-bell",</span><span style="--k:1">  <b>"shape"</b>: "puffy", <b>"pleat"</b>: 0.4,</span><span style="--k:2">  <b>"color"</b>: "primary", <b>"tone"</b>: "deep",</span><span style="--k:3">  <b>"gradient"</b>: "soft" }</span></pre>
+      <div class="obj"><img class="ghost" src="a/img/gen-puffy-alarm-bell.webp" alt=""><div class="rev"><div><img src="a/img/gen-puffy-alarm-bell.webp" alt=""><img class="g2" src="a/img/gen-puffy-alarm-bell-gloss.webp" alt=""></div></div></div>
+    </div>
+    <span class="stp" aria-hidden="true"></span><i class="bar"></i>
+    <div class="hochi" id="hero" role="button" tabindex="0" aria-label="Hochi">
+      <div class="shadow"></div>
+      <div class="bob"><div class="turn" data-turn></div></div>
+      <span class="bubble" id="bubble"></span>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="make">
+  <div class="wrap">
+    <div class="head pop">
+      <span class="tag">AI + Blender</span>
+      <h2 data-t="k_h2"></h2>
+      <p data-t="k_s"></p>
+    </div>
+    <div class="line" id="line">
+
+      <article class="card st s1 pop" data-st="0">
+        <span class="lab"><b class="n">1</b><span data-t="s1_l"></span></span>
+        <h3 data-t="s1_h"></h3>
+        <div class="say" aria-live="off"><span id="typed"></span><i class="caret"></i></div>
+        <div class="who"><span>Claude</span><span>Codex</span><small data-t="s1_w"></small></div>
+        <pre class="code" id="code"><em>puffy-alarm-bell.json <small data-t="s1_cut"></small></em><span>{ <b>"id"</b>: "puffy-alarm-bell",</span><span>  <b>"motion"</b>: "wiggle", <b>"parts"</b>: [</span><span>  { <b>"shape"</b>: "puffy", <b>"pleat"</b>: 0.4,</span><span>    <b>"color"</b>: "primary", <b>"tone"</b>: "deep",</span><span>    <b>"gradient"</b>: "soft" },</span><span>  { <b>"shape"</b>: "sphere",</span><span>    <b>"color"</b>: "primary", <b>"tone"</b>: "deep" },</span><span>  { <b>"shape"</b>: "sphere", <b>"color"</b>: "white" },</span><span>  { <b>"shape"</b>: "sphere", <b>"color"</b>: "white" },</span><span>  { <b>"shape"</b>: "sphere", <b>"color"</b>: "white" } ] }</span></pre>
+        <p data-t="s1_p"></p>
+      </article>
+
+      <article class="card st s2 pop" data-st="1" style="--c:var(--butter);--i:.1s">
+        <span class="lab"><b class="n">2</b><span data-t="s2_l"></span></span>
+        <h3 data-t="s2_h"></h3>
+        <p data-t="s2_p"></p>
+        <div class="rv">
+          <figure><img id="rvF" src="a/img/rv-r0-front.webp" alt=""><figcaption data-t="s2_f"></figcaption></figure>
+          <figure><img id="rvT" src="a/img/rv-r0-three.webp" alt=""><figcaption>3/4</figcaption></figure>
+        </div>
+        <div class="chips" id="rounds" role="group" aria-label="Self review">
+          <button type="button" data-v="r0" aria-pressed="true" data-t="s2_r0"></button>
+          <button type="button" data-v="r1" aria-pressed="false" data-t="s2_r1"></button>
+          <button type="button" data-v="r2" aria-pressed="false" data-t="s2_r2"></button>
+        </div>
+        <div class="looks"><small data-t="s2_c"></small><span data-t="s2_c1"></span><span data-t="s2_c2"></span><span data-t="s2_c3"></span><span data-t="s2_c4"></span><span data-t="s2_c5"></span></div>
+        <small class="fine" data-t="s2_n"></small>
+      </article>
+
+      <article class="card st s3 pop" data-st="2" style="--c:var(--pink);--i:.2s">
+        <span class="lab"><b class="n">3</b><span data-t="s3_l"></span></span>
+        <h3 data-t="s3_h"></h3>
+        <div class="art"><img id="genImg" src="a/img/gen-puffy-alarm-bell.webp" alt=""></div>
+        <div class="chips" data-swap="genImg" data-pre="a/img/gen-puffy-alarm-bell">
+          <button type="button" data-v="-gloss" aria-pressed="false" data-t="m2"></button>
+          <button type="button" data-v="-glass" aria-pressed="false" data-t="m3"></button>
+          <button type="button" data-v="" aria-pressed="true" data-t="m1"></button>
+        </div>
+        <p data-t="s3_p"></p>
+        <div class="sibs"><img src="a/img/gen-puffy-heart-glow.webp" alt=""><img src="a/img/gen-puffy-love-heart.webp" alt=""><span data-t="s3_n"></span></div>
+      </article>
+    </div>
+
+    <h3 class="morehead pop" data-t="x_h"></h3>
+    <div class="more">
+      <article class="card mx pop">
+        <span class="lab" data-t="x1_l"></span>
+        <h3 data-t="x1_h"></h3>
+        <p data-t="x1_p"></p>
+        <div class="shot"><img id="capAi" src="a/img/cap-ai-en.webp" alt="" loading="lazy"></div>
+      </article>
+      <article class="card mx pop" style="--c:var(--lilac);--i:.1s">
+        <span class="lab" data-t="x2_l"></span>
+        <h3 data-t="x2_h"></h3>
+        <p data-t="x2_p"></p>
+        <div class="shot small"><img id="capInbox" src="a/img/cap-inbox-en.webp" alt="" loading="lazy"></div>
+        <div class="files"><span>.glb</span><span>.blend</span><i>~/Pinch/inbox</i></div>
+      </article>
+      <article class="card mx pop" style="--c:var(--peach);--i:.2s">
+        <span class="lab" data-t="x3_l"></span>
+        <h3 data-t="x3_h"></h3>
+        <p data-t="x3_p"></p>
+        <div class="shot"><img id="capHq" src="a/img/cap-hq-en.webp" alt="" loading="lazy"></div>
+      </article>
+    </div>
+    <p class="bridge pop" data-t="bridge"></p>
+  </div>
+</section>
+
+<section class="band" id="play">
+  <div class="wrap">
+    <div class="head pop">
+      <span class="tag" data-t="p_tag"></span>
+      <h2 data-t="p_h"></h2>
+      <p data-t="p_s"></p>
+    </div>
+    <div class="bento">
+
+      <article class="card c-angle pop">
+        <span class="lab" data-t="a_l"></span>
+        <h3 data-t="a_h"></h3>
+        <p data-t="a_p"></p>
+        <div class="art" id="angleArt">
+          <div class="plate"></div>
+          <div class="turn" data-turn></div>
+          <span class="hint" data-t="a_hint"></span>
+          <span class="deg" id="deg">Y 0°</span>
+        </div>
+        <input type="range" id="angle" min="0" max="12" step="1" value="6" aria-label="Angle">
+      </article>
+
+      <article class="card c-face pop" style="--i:.08s">
+        <span class="lab" data-t="f_l"></span>
+        <h3 data-t="f_h"></h3>
+        <div class="art" style="--w:250px"><img id="faceImg" src="a/img/face-smile.webp" alt=""></div>
+        <div class="chips" data-swap="faceImg" data-pre="a/img/face-">
+          <button type="button" data-v="smile" aria-pressed="true" data-t="f1"></button>
+          <button type="button" data-v="joy" aria-pressed="false" data-t="f2"></button>
+          <button type="button" data-v="wow" aria-pressed="false" data-t="f3"></button>
+          <button type="button" data-v="wink" aria-pressed="false" data-t="f4"></button>
+          <button type="button" data-v="sad" aria-pressed="false" data-t="f5"></button>
+        </div>
+      </article>
+
+      <article class="card c-fin pop" style="--i:.16s">
+        <span class="lab" data-t="m_l"></span>
+        <h3 data-t="m_h"></h3>
+        <div class="art" style="--w:220px"><img id="finImg" src="a/img/i-piggy-gloss.webp" alt=""></div>
+        <div class="chips" data-swap="finImg" data-pre="a/img/i-piggy">
+          <button type="button" data-v="-gloss" aria-pressed="true" data-t="m2"></button>
+          <button type="button" data-v="-glass" aria-pressed="false" data-t="m3"></button>
+          <button type="button" data-v="" aria-pressed="false" data-t="m1"></button>
+        </div>
+      </article>
+
+      <article class="card c-color pop">
+        <span class="lab" data-t="c_l"></span>
+        <h3 data-t="c_h"></h3>
+        <p data-t="c_p"></p>
+        <div class="art"><img id="tintImg" src="a/img/tint-0.webp" alt=""></div>
+        <div class="sw" data-swap="tintImg" data-pre="a/img/tint-">
+          <button type="button" class="orig" data-v="0" aria-pressed="true" aria-label="Original"></button>
+          <button type="button" style="--h:#e2677f" data-v="1" aria-pressed="false" aria-label="#e2677f"></button>
+          <button type="button" style="--h:#e9c46a" data-v="3" aria-pressed="false" aria-label="#e9c46a"></button>
+          <button type="button" style="--h:#62b58b" data-v="4" aria-pressed="false" aria-label="#62b58b"></button>
+          <button type="button" style="--h:#2b6cff" data-v="5" aria-pressed="false" aria-label="#2b6cff"></button>
+          <button type="button" style="--h:#a06cd5" data-v="6" aria-pressed="false" aria-label="#a06cd5"></button>
+        </div>
+      </article>
+
+      <article class="card c-bg pop" style="--i:.08s">
+        <span class="lab" data-t="b_l"></span>
+        <h3 data-t="b_h"></h3>
+        <div class="art" id="bgArt" style="--bgc:#0e0e0e"><img id="lightImg" src="a/img/light-soft.webp" alt=""></div>
+        <div class="row">
+          <div class="sw" id="bgSw">
+            <button type="button" style="--h:#acdfbf" aria-pressed="false" aria-label="#acdfbf"></button>
+            <button type="button" style="--h:#fdfdfd" aria-pressed="false" aria-label="#fdfdfd"></button>
+            <button type="button" style="--h:#dedede" aria-pressed="false" aria-label="#dedede"></button>
+            <button type="button" style="--h:#f0c0e2" aria-pressed="false" aria-label="#f0c0e2"></button>
+            <button type="button" style="--h:#009258" aria-pressed="false" aria-label="#009258"></button>
+            <button type="button" style="--h:#0e0e0e" aria-pressed="true" aria-label="#0e0e0e"></button>
+          </div>
+          <div class="chips" data-swap="lightImg" data-pre="a/img/light-">
+            <button type="button" data-v="soft" aria-pressed="true" data-t="l1"></button>
+            <button type="button" data-v="studio" aria-pressed="false" data-t="l2"></button>
+            <button type="button" data-v="rim" aria-pressed="false" data-t="l3"></button>
+          </div>
+        </div>
+      </article>
+
+      <article class="card c-move pop" style="--i:.16s">
+        <span class="lab" data-t="v_l"></span>
+        <h3 data-t="v_h"></h3>
+        <p data-t="v_p"></p>
+        <div class="art"><div class="frames" id="frames"></div></div>
+        <div class="chips" id="move">
+          <button type="button" data-v="idle" aria-pressed="false">Idle</button>
+          <button type="button" data-v="wave" aria-pressed="true">Wave</button>
+          <button type="button" data-v="cheer" aria-pressed="false">Cheer</button>
+          <button type="button" data-v="dance" aria-pressed="false">Dance</button>
+        </div>
+      </article>
+
+      <article class="card c-check pop" style="--i:.1s">
+        <span class="lab" data-t="k_l"></span>
+        <h3 data-t="k_h"></h3>
+        <div class="score">
+          <div class="ring" id="ring"><b id="scoreN">93</b></div>
+          <ul class="list">
+            <li><i data-t="k_1"></i><span data-t="k_ok"></span></li>
+            <li class="warn" id="warn"><i data-t="k_2"></i><span id="warnS" data-t="k_fix"></span></li>
+          </ul>
+        </div>
+        <button type="button" class="btn sm" id="fix" data-t="k_b"></button>
+      </article>
+
+      <article class="card c-out pop">
+        <div class="txt">
+          <span class="lab" data-t="o_l"></span>
+          <h3 data-t="o_h"></h3>
+          <p data-t="o_p"></p>
+        </div>
+        <div class="outs">
+          <div class="out"><div class="pic checker"><img src="a/img/menchi.webp" alt=""></div><b data-t="o1"></b><small data-t="o1s"></small></div>
+          <div class="out"><div class="pic stack"><img src="a/img/hochi-y03.webp" alt=""><img src="a/img/hochi-y06.webp" alt=""><img src="a/img/hochi-y09.webp" alt=""></div><b data-t="o2"></b><small data-t="o2s"></small></div>
+          <div class="out"><div class="pic hq"><img id="capHq2" src="a/img/cap-hq-en.webp" alt="" loading="lazy"></div><b data-t="o3"></b><small data-t="o3s"></small></div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="crew">
+  <div class="wrap">
+    <div class="head pop">
+      <span class="tag" data-t="w_tag"></span>
+      <h2 data-t="w_h"></h2>
+      <p data-t="w_s"></p>
+    </div>
+    <div class="crew">
+      <div class="pal pop" style="--c:#ffb3a8"><div class="pod"><img src="a/img/menchi.webp" alt=""></div><b data-t="c1"></b><small data-t="c1s"></small></div>
+      <div class="pal pop" style="--c:#ffc58f;--i:.07s"><div class="pod"><img src="a/img/hochi-y08.webp" alt=""></div><b data-t="c2"></b><small data-t="c2s"></small></div>
+      <div class="pal pop" style="--c:#c9efa0;--i:.14s"><div class="pod"><img src="a/img/solchi.webp" alt=""></div><b data-t="c3"></b><small data-t="c3s"></small></div>
+      <div class="pal pop" style="--c:#ffd0a0;--i:.21s"><div class="pod"><img src="a/img/tachi.webp" alt=""></div><b data-t="c4"></b><small data-t="c4s"></small></div>
+    </div>
+    <div class="shelf pop" aria-hidden="true"><div class="track" id="track"></div></div>
+    <p class="shelfnote" data-t="w_n"></p>
+  </div>
+</section>
+
+<section class="band" id="editor">
+  <div class="wrap">
+    <div class="head pop">
+      <span class="tag" data-t="e_tag"></span>
+      <h2 data-t="e_h"></h2>
+      <p data-t="e_s"></p>
+    </div>
+    <div class="frame pop">
+      <img class="cap" id="cap" src="a/img/app-en/look.webp" alt="" loading="lazy">
+      <img class="stk s1" src="a/img/i-gift.webp" alt="">
+      <img class="stk s2" src="a/img/i-coin-gloss.webp" alt="">
+    </div>
+  </div>
+</section>
+
+<section class="band" id="go">
+  <div class="wrap">
+    <div class="final pop">
+      <i class="dot" style="width:340px;height:340px;left:-90px;top:-120px"></i>
+      <i class="dot" style="width:220px;height:220px;right:-40px;bottom:-60px"></i>
+      <h2 data-t="g_h"></h2>
+      <p data-t="note"></p>
+      <a class="btn soft" href="#" data-t="open"></a>
+      <i class="orb" aria-hidden="true"></i>
+      <img class="peek" id="peek" src="a/img/face-wink.webp" alt="">
+    </div>
+    <footer>
+      <a class="logo" href="#top"><i class="mk"></i>Pinch</a>
+      <span class="sp"></span>
+      <span>Made by BrainChild</span>
+      <a href="mailto:hello@brainchild.works">hello@brainchild.works</a>
+      <a href="https://www.instagram.com/brainchild.works_official" rel="noopener">Instagram @brainchild.works_official</a>
+      <span>© 2026 BrainChild</span>
+    </footer>
+  </div>
+</section>
+</main>
+
+<script>
+const T={
+n1:["Playground","놀이터"],n2:["Crew","친구들"],n3:["Editor","편집기"],
+open:["Open Pinch","Pinch 열기"],
+chip:["Sentence <i>→</i> AI <i>→</i> Blender <i>→</i> clay icon <i>→</i> PNG","문장 <i>→</i> AI <i>→</i> Blender <i>→</i> 클레이 아이콘 <i>→</i> PNG"],
+h1:["AI talks to Blender.<br>Out pops <em>soft 3D.</em>","AI가 Blender로 빚는<br><em>말랑한 3D</em>"],
+sub:["Describe an icon in one sentence. Claude or Codex designs it, Blender on your computer builds it, and Pinch lets you turn, tint and save it as a transparent PNG.","만들 아이콘을 한 문장으로 설명. Claude나 Codex가 설계하고 내 컴퓨터의 Blender가 제작. Pinch에서 각도와 색을 맞춰 투명 PNG로 저장"],
+cta2:["See how it is made","만드는 과정 보기"],
+note:["No login, no API key. AI and Blender run on your own computer.","로그인과 API 키 없음. AI와 Blender는 내 컴퓨터에서 실행"],
+k_h2:["One sentence in.<br>One clay icon out.","문장 하나가<br>클레이 아이콘으로"],
+k_s:["Claude or Codex writes the icon, Blender builds it, and the AI reviews the render before the icon reaches you.","Claude나 Codex가 아이콘을 설계하고 Blender가 제작. 완성 전에 AI가 렌더를 직접 보고 검토"],
+s1_l:["Say it","말하기"],s1_h:["A sentence is enough","문장 하나로 충분"],
+s1_say:["An alarm bell, puffy style","알림 종, 풍선 결로"],
+s1_w:["on your computer","내 컴퓨터에서 실행"],
+s1_cut:["(sizes and positions left out)","(크기와 위치 생략)"],
+s1_p:["The AI turns your sentence into an icon definition. Colors are roles like primary and white, never hex codes.","AI가 문장을 아이콘 정의로 변환. 색은 hex 값 대신 primary, white 같은 역할로 지정"],
+s2_l:["Blender builds it","Blender 제작"],s2_h:["Then the AI reviews its own work","만든 뒤 AI의 자기 검토"],
+s2_p:["Blender builds the model with no window open and renders a front and a 3/4 picture. The AI looks at both and fixes what is off, up to two times.","Blender가 창 없이 모델을 만들고 정면과 3/4 그림을 렌더. AI가 두 장을 보고 어색한 곳을 최대 2번 수정"],
+s2_f:["Front","정면"],s2_r0:["First draft","처음 그림"],s2_r1:["After fix 1","1번 고친 뒤"],s2_r2:["After fix 2","2번 고친 뒤"],
+s2_c:["What it looks for","살펴보는 것"],s2_c1:["Floating parts","떠 있는 부품"],s2_c2:["Spikes","뾰족한 곳"],s2_c3:["One flat color","한 색 몰림"],s2_c4:["Wrong shape","요청과 다른 모양"],s2_c5:["Cheap finish","싸 보이는 마감"],
+s2_n:["These are the actual review renders of this bell, all three rounds.","이 종 아이콘을 만들 때 나온 실제 검토 렌더 세 라운드"],
+s3_l:["It lands in Pinch","Pinch에 도착"],s3_h:["A new clay icon in your list","목록에 새 클레이 아이콘"],
+s3_p:["Saved as a .glb. Turn it, tint it and export it like the built-in icons.","glb로 저장. 기본 아이콘처럼 각도와 색을 맞춰 내보내기"],
+s3_n:["Two hearts made the same way","같은 방법으로 만든 하트 둘"],
+x_h:["The same bridge does three more things","같은 브리지로 하는 세 가지"],
+x1_l:["Scene actions","장면 조작"],x1_h:["Change the scene by talking","말로 장면 바꾸기"],
+x1_p:["A plain sentence becomes checked scene actions: angle, light, color and more.","평범한 문장을 각도, 조명, 색 같은 장면 동작으로 바꾸고 검증한 뒤 적용"],
+x2_l:["Blender folder","Blender 폴더"],x2_h:["Save from Blender, see it in Pinch","Blender에서 저장하면 Pinch에 반영"],
+x2_p:["Save a .glb or .blend into the folder. Pinch reloads the model on its own.","폴더에 glb나 blend를 저장하면 Pinch의 모델 자동 갱신"],
+x3_l:["High-quality render","고퀄 렌더"],x3_h:["One click to Blender Cycles","한 번 클릭으로 Blender Cycles"],
+x3_p:["The exact scene goes to Cycles on the GPU. About 10 seconds later it sits next to the web PNG for comparison.","지금 장면 그대로 Cycles(GPU)에 전달. 약 10초 뒤 웹 PNG와 나란히 비교"],
+bridge:["<span>AI and Blender features run through a local bridge on your computer. Start it with <code>pnpm bridge</code>. It needs Blender and the Claude or Codex command line tool. Editing and PNG export work without it.</span>","<span>AI와 Blender 기능은 내 컴퓨터의 로컬 브리지로 실행. <code>pnpm bridge</code>로 시작. Blender와 Claude 또는 Codex 명령줄 도구 필요. 편집과 PNG 내보내기는 브리지 없이 가능</span>"],
+p_tag:["Playground","놀이터"],p_h:["Poke everything.","전부 만져 보기"],
+p_s:["Small demos built from real Pinch exports. Drag, tap and switch them the way you would in the editor.","Pinch에서 실제로 내보낸 그림으로 만든 작은 체험판. 편집기에서 하듯 끌고 누르고 바꿔 보기"],
+a_l:["Angle","각도"],a_h:["Turn it until it looks right","마음에 들 때까지 돌리기"],
+a_p:["Drag the character or the slider. The editor also has front, 3/4, side, back and top presets, plus a separate camera.","캐릭터나 슬라이더를 끌어 돌리기. 편집기에는 정면, 3/4, 옆, 뒤, 위 프리셋과 카메라 조절도 준비"],
+a_hint:["Drag me","끌어서 돌리기"],
+f_l:["Face","표정"],f_h:["Seven moods, one tap","표정 일곱 가지"],
+f1:["Smile","미소"],f2:["Joy","신남"],f3:["Wow","놀람"],f4:["Wink","윙크"],f5:["Sad","슬픔"],
+m_l:["Finish","재질 결"],m_h:["Clay, glossy or glass","클레이, 글로시, 글래스"],
+m1:["Clay","클레이"],m2:["Glossy","글로시"],m3:["Glass","글래스"],
+c_l:["Color","색"],c_h:["Tint the main color","주색만 바꾸기"],c_p:["White, gray and face parts stay put.","흰색과 회색, 얼굴은 그대로"],
+b_l:["Background and light","배경과 빛"],b_h:["Set the stage","무대 고르기"],
+l1:["Soft light","부드러운 빛"],l2:["Studio","스튜디오"],l3:["Rim light","뒤쪽 빛"],
+v_l:["Animation","애니메이션"],v_h:["Play the built-in clips","들어 있는 클립 재생"],v_p:["Stop on any frame and export it.","원하는 프레임에서 멈춰 내보내기"],
+k_l:["Checks","점검"],k_h:["A score before you export","내보내기 전 점수"],
+k_1:["Background uses palette colors only","배경은 팔레트 색만"],k_2:["Start from the front angle","정면 각도로 시작"],
+k_ok:["Pass","통과"],k_fix:["Fix","고칠 것"],k_b:["Fix safe ones","안전한 것 고치기"],
+o_l:["Export","내보내기"],o_h:["Take it home","가져가기"],o_p:["Three ways out of the editor.","편집기에서 꺼내는 세 가지 방법"],
+o1:["Transparent PNG","투명 PNG"],o1s:["No background, ready for your design.","배경 없이 바로 디자인에 사용"],
+o2:["Batch zip","일괄 zip"],o2s:["Several images in one file.","여러 장을 파일 하나로"],
+o3:["High-quality render","고퀄 렌더"],o3s:["The same scene redrawn in Blender Cycles.","같은 장면을 Blender Cycles로 다시 그리기"],
+w_tag:["Clay crew","클레이 친구들"],w_h:["Four characters, twelve icons.","캐릭터 넷, 아이콘 열둘"],
+w_s:["They are already in the editor. Tap one to say hi.","편집기에 미리 들어 있는 친구들. 눌러서 인사하기"],
+c1:["Menchi","멘치"],c2:["Hochi","호치"],c3:["Solchi","솔치"],c4:["Tachi","타치"],
+c1s:["멘치","Menchi"],c2s:["호치","Hochi"],c3s:["솔치","Solchi"],c4s:["타치","Tachi"],
+w_n:["12 kinds of icons in clay, glossy and glass (the bell is clay only). Need another one? Ask the AI.","아이콘 12종. 클레이, 글로시, 글래스 세 가지 결(종은 클레이만). 더 필요하면 AI에게 요청"],
+e_tag:["The real thing","실제 화면"],e_h:["All of it, in one editor.","이 모든 것이 편집기 하나에"],
+e_s:["Assets on the left, your scene in the middle, every setting on the right.","왼쪽에 자산, 가운데에 장면, 오른쪽에 모든 설정"],
+g_h:["Go on, give it a pinch.","한 번 꼬집어 보기"]
+};
+const SAY={en:["Pinch me!","Boing!","Again!","Squish!"],ko:["꼬집어 봐!","말랑!","한 번 더!","쭈욱!"]};
+let lang="en",say=0;
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const typed=$("#typed");
+function setLang(l){
+  lang=l;document.documentElement.lang=l;
+  $$("[data-t]").forEach(e=>{const v=T[e.dataset.t];if(v)e.innerHTML=v[l==="ko"?1:0]});
+  $$("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===l));
+  $("#bubble").textContent=SAY[l][say%4];
+  $("#cap").src="a/img/app-"+l+"/look.webp";
+  $("#capAi").src="a/img/cap-ai-"+l+".webp";$("#capInbox").src="a/img/cap-inbox-"+l+".webp";$("#capHq").src=$("#capHq2").src="a/img/cap-hq-"+l+".webp";
+  typed.textContent=T.s1_say[l==="ko"?1:0];
+  document.title=l==="ko"?"Pinch 핀치 - AI가 설계하고 Blender가 제작":"Pinch - AI designs it, Blender builds it";
+  if(done){$("#warnS").textContent=T.k_ok[l==="ko"?1:0]}
+  try{localStorage.setItem("pinch-v3-lang",l)}catch(e){}
+}
+$$("[data-lang]").forEach(b=>b.addEventListener("click",()=>setLang(b.dataset.lang)));
+
+/* turntable frames */
+const N=13,pad=n=>String(n).padStart(2,"0");
+$$("[data-turn]").forEach(t=>{for(let i=0;i<N;i++){const im=new Image();im.src="a/img/hochi-y"+pad(i)+".webp";im.alt="";im.draggable=false;if(i===6)im.className="on";t.appendChild(im)}});
+function show(t,i){i=Math.max(0,Math.min(N-1,Math.round(i)));if(t._i===i)return;t._i=i;[...t.children].forEach((im,k)=>im.classList.toggle("on",k===i))}
+
+/* hero: look at cursor, sway when idle, squish on tap */
+const hero=$("#hero"),heroTurn=$("[data-turn]",hero),floats=$$(".float");
+let mx=0,my=0,lastMove=0,target=6,cur=6;
+const fine=matchMedia("(hover:hover) and (pointer:fine)").matches,calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;const r=hero.getBoundingClientRect();mx=(e.clientX-innerWidth/2)/(innerWidth/2);my=(e.clientY-innerHeight/2)/(innerHeight/2);target=6+Math.max(-1,Math.min(1,(e.clientX-(r.left+r.width/2))/(innerWidth*.42)))*5;lastMove=performance.now()},{passive:true});
+function pinch(){hero.classList.remove("squish");void hero.offsetWidth;hero.classList.add("squish");say++;const b=$("#bubble");b.textContent=SAY[lang][say%4];b.classList.remove("pop");void b.offsetWidth;b.classList.add("pop")}
+hero.addEventListener("click",pinch);
+hero.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pinch()}});
+function tick(t){
+  if(t-lastMove>2200||!fine)target=6+Math.sin(t/1500)*2.6;
+  cur+=(target-cur)*.14;show(heroTurn,cur);
+  const sy=scrollY;
+  if(sy<innerHeight*1.2)floats.forEach(f=>{const d=+f.dataset.depth;f.style.setProperty("--px",(-mx*16*d).toFixed(1)+"px");f.style.setProperty("--py",(-my*12*d-sy*.12*d).toFixed(1)+"px")});
+  requestAnimationFrame(tick)
+}
+if(!calm)requestAnimationFrame(tick);
+
+/* angle card */
+const aArt=$("#angleArt"),aTurn=$("[data-turn]",aArt),aIn=$("#angle"),deg=$("#deg");
+function setAngle(i){i=Math.max(0,Math.min(12,i));aIn.value=Math.round(i);show(aTurn,i);deg.textContent="Y "+((Math.round(i)-6)*10)+"°"}
+aIn.addEventListener("input",()=>{setAngle(+aIn.value);$(".hint",aArt).style.display="none"});
+let drag=null;
+aArt.addEventListener("pointerdown",e=>{drag={x:e.clientX,v:+aIn.value};aArt.setPointerCapture(e.pointerId)});
+aArt.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x;if(Math.abs(dx)>4)$(".hint",aArt).style.display="none";setAngle(drag.v+dx/26)});
+["pointerup","pointercancel"].forEach(n=>aArt.addEventListener(n,()=>drag=null));
+
+/* chip groups */
+function group(root,fn){const bs=$$("button",root);bs.forEach(b=>b.addEventListener("click",()=>{bs.forEach(x=>x.setAttribute("aria-pressed",x===b));fn(b)}))}
+function boing(el){el.classList.remove("boing");void el.offsetWidth;el.classList.add("boing")}
+$$("[data-swap]").forEach(g=>{const im=$("#"+g.dataset.swap);$$("button",g).forEach(b=>{new Image().src=g.dataset.pre+b.dataset.v+".webp"});group(g,b=>{im.src=g.dataset.pre+b.dataset.v+".webp";boing(im)})});
+group($("#bgSw"),b=>{$("#bgArt").style.setProperty("--bgc",getComputedStyle(b).getPropertyValue("--h"))});
+
+/* animation card: real frames exported from the app, 10 per clip */
+const CLIPS={idle:2.4,wave:1.8,cheer:1.6,dance:1.2},FR=10,frames=$("#frames");
+let clip="wave",fi=0,ft=0;
+Object.keys(CLIPS).forEach(c=>{const d=document.createElement("div");d.className="clip"+(c===clip?" on":"");d.dataset.c=c;for(let i=0;i<FR;i++){const im=new Image();im.src="a/img/anim-"+c+"-"+i+".webp";im.alt="";im.draggable=false;if(i===0)im.className="on";d.appendChild(im)}frames.appendChild(d)});
+function stepClip(){const d=$('.clip[data-c="'+clip+'"]',frames);fi=(fi+1)%FR;[...d.children].forEach((im,k)=>im.classList.toggle("on",k===fi));ft=setTimeout(stepClip,CLIPS[clip]*1000/FR)}
+group($("#move"),b=>{clip=b.dataset.v;fi=0;$$(".clip",frames).forEach(d=>d.classList.toggle("on",d.dataset.c===clip))});
+
+/* make: sentence, definition, review rounds, icon. Plays in a loop while in view, stops when you take over */
+const sts=$$("#line .st"),codeLines=$$("#code span"),rounds=$$("#rounds button");
+let auto=true,mk=0,mt=0,inView=false;
+function setSt(i){sts.forEach((s,k)=>s.classList.toggle("on",k===i))}
+function setRound(r,quiet){rounds.forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===r));const f=$("#rvF"),t=$("#rvT");f.src="a/img/rv-"+r+"-front.webp";t.src="a/img/rv-"+r+"-three.webp";if(!quiet){boing(f);boing(t)}}
+function typeSay(done){const full=T.s1_say[lang==="ko"?1:0];let n=0;typed.textContent="";(function go(){if(!auto)return;typed.textContent=full.slice(0,++n);if(n<full.length)mt=setTimeout(go,62);else done()})()}
+function showCode(done){codeLines.forEach(l=>l.classList.remove("in"));let n=0;(function go(){if(!auto)return;codeLines[n].classList.add("in");if(++n<codeLines.length)mt=setTimeout(go,170);else done()})()}
+const BEATS=[
+  n=>{setSt(0);setRound("r0",true);typeSay(()=>showCode(()=>{mt=setTimeout(n,1000)}))},
+  n=>{setSt(1);setRound("r0");mt=setTimeout(n,1700)},
+  n=>{setRound("r1");mt=setTimeout(n,1700)},
+  n=>{setRound("r2");mt=setTimeout(n,1900)},
+  n=>{setSt(2);boing($("#genImg"));mt=setTimeout(n,2600)}
+];
+function play(){if(!auto||!inView)return;BEATS[mk](()=>{mk=(mk+1)%BEATS.length;play()})}
+function takeOver(){if(!auto)return;auto=false;clearTimeout(mt);setSt(-1);typed.textContent=T.s1_say[lang==="ko"?1:0];codeLines.forEach(l=>l.classList.add("in"))}
+rounds.forEach(b=>b.addEventListener("click",()=>{takeOver();setRound(b.dataset.v)}));
+$$("#line .st").forEach(s=>s.addEventListener("pointerdown",takeOver));
+$$("[data-preload]").forEach(e=>e.dataset.preload.split(",").forEach(u=>{new Image().src=u}));
+["r1","r2"].forEach(r=>["front","three"].forEach(v=>{new Image().src="a/img/rv-"+r+"-"+v+".webp"}));
+if(calm){auto=false;codeLines.forEach(l=>l.classList.add("in"))}
+new IntersectionObserver(es=>es.forEach(e=>{const was=inView;inView=e.isIntersecting;if(inView&&!was){clearTimeout(mt);play()}else if(!inView)clearTimeout(mt)}),{threshold:.25}).observe($("#line"));
+new IntersectionObserver(es=>es.forEach(e=>{clearTimeout(ft);if(e.isIntersecting&&!calm)stepClip()}),{threshold:.2}).observe(frames);
+
+/* checks */
+let done=false;
+$("#fix").addEventListener("click",()=>{
+  if(done)return;done=true;const n=$("#scoreN"),ring=$("#ring");let v=93;
+  const iv=setInterval(()=>{v++;n.textContent=v;ring.style.setProperty("--p",v);if(v>=100){clearInterval(iv);ring.classList.add("ok");$("#warn").classList.remove("warn");$("#warnS").textContent=T.k_ok[lang==="ko"?1:0]}},50)
+});
+
+/* crew + shelf */
+$$(".pal").forEach(p=>p.addEventListener("click",()=>{p.classList.remove("boing");void p.offsetWidth;p.classList.add("boing")}));
+const IC=["gift","coin-gloss","piggy","bell","home-glass","send","chart","shield","wallet","lock-gloss","card","receipt","coin","piggy-glass","home","lock"];
+$("#track").innerHTML=[...IC,...IC].map(n=>'<div class="tile"><img src="a/img/i-'+n+'.webp" alt="" loading="lazy"></div>').join("");
+$("#peek").addEventListener("click",e=>{const im=e.currentTarget;im.src=im.src.includes("wink")?"a/img/face-joy.webp":"a/img/face-wink.webp";boing(im)});
+
+/* pop in on scroll */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in","seen");io.unobserve(e.target)}}),{threshold:.14,rootMargin:"0px 0px -6% 0px"});
+$$(".pop").forEach(e=>{io.observe(e);e.addEventListener("animationend",ev=>{if(ev.animationName==="popin")e.classList.remove("pop","in")})});
+
+let saved=null;try{saved=localStorage.getItem("pinch-v3-lang")}catch(e){}
+setLang(saved==="ko"?"ko":"en");
+</script>
+<script>
+/* S2 전용: 문구 덮어쓰기, 첫 화면 시연, 움직임. 앞 스크립트의 T·lang·setLang·$·$$·calm·fine 을 그대로 쓴다. */
+{
+const root=document.documentElement,heroEl=$(".hero"),stage=$(".stage");
+root.classList.add("js2");
+if(fine)root.classList.add("fine");
+if(!calm)root.classList.add("mo");
+
+/* 문구: 클레이가 아니라 AI 와 Blender 로 만든다는 것이 먼저 */
+Object.assign(T,{
+chip:["<b>Sentence</b> <i>→</i> <b>AI</b> <i>→</i> <b>Blender</b> <i>→</i> <b>3D icon</b> <i>→</i> <b>PNG</b>","<b>문장</b> <i>→</i> <b>AI</b> <i>→</i> <b>Blender</b> <i>→</i> <b>3D 아이콘</b> <i>→</i> <b>PNG</b>"],
+h1:["AI designs it.<br><em>Blender builds it.</em>","AI가 설계하고<br><em>Blender가 제작</em>"],
+sub:["Describe an icon in one sentence. Claude or Codex designs it and Blender on your computer builds it in 3D. In Pinch you set the angle, finish and color, then save a transparent PNG.","만들 아이콘을 한 문장으로 설명. Claude나 Codex가 설계하고 내 컴퓨터의 Blender가 3D로 제작. Pinch에서 각도와 결, 색을 맞춰 투명 PNG로 저장"],
+k_h2:["One sentence in.<br>One 3D icon out.","문장 하나가<br>3D 아이콘으로"],
+s3_h:["A new 3D icon in your list","목록에 새 3D 아이콘"],
+m_h:["Glossy, glass or clay","글로시, 글래스, 클레이"],
+w_tag:["Crew","친구들"],
+w_n:["12 kinds of icons in glossy, glass and clay (the bell is clay only). Need another one? Ask the AI.","아이콘 12종. 글로시, 글래스, 클레이 세 가지 결(종은 클레이만). 더 필요하면 AI에게 요청"]
+});
+const ko=()=>lang==="ko"?1:0;
+
+/* 첫 화면 시연: 문장 → AI → Blender → 3D 아이콘 → PNG */
+const hsay=$("#hsay"),stp=$(".stp"),bar=$(".bar"),dock=$(".dock"),tiles=$$("span",dock);
+const sel=document.createElement("i");sel.className="sel";dock.appendChild(sel);
+const NEW=2;let selI=0,step=-1,tm=0,running=false;
+function moveSel(i){selI=i;const t=tiles[i];sel.style.setProperty("--sw",t.offsetWidth+"px");sel.style.setProperty("--sx",t.offsetLeft+"px")}
+tiles.forEach((t,i)=>t.addEventListener("click",()=>moveSel(i)));
+addEventListener("resize",()=>moveSel(selI));
+function setStep(i){step=i;const bs=$$(".hero .chip b");bs.forEach((b,k)=>{b.classList.toggle("on",k===i);b.classList.toggle("was",k<i)});stp.textContent=bs[i]?bs[i].textContent:""}
+function ph(name,i,glow){stage.dataset.ph=name;setStep(i);heroEl.style.setProperty("--go",glow)}
+const D={ai:1500,build:2300,done:2100,png:2400,out:600};
+function loop(){
+  const full=T.s1_say[ko()],tType=full.length*52+450;
+  ph("type",0,.3);
+  tiles[NEW].classList.add("new");if(selI===NEW)moveSel(0);
+  bar.style.transition="none";bar.style.transform="scaleX(0)";void bar.offsetWidth;
+  bar.style.transition="transform "+(tType+D.ai+D.build+D.done+D.png)+"ms linear,opacity .4s ease-out";bar.style.transform="scaleX(1)";
+  let n=0;hsay.textContent="";
+  (function ty(){hsay.textContent=full.slice(0,++n);tm=setTimeout(n<full.length?ty:()=>{tm=setTimeout(pAi,450)},52)})();
+}
+function pAi(){ph("ai",1,.5);tm=setTimeout(pBuild,D.ai)}
+function pBuild(){ph("build",2,.78);tm=setTimeout(pDone,D.build)}
+function pDone(){ph("done",3,1);tiles[NEW].classList.remove("new");moveSel(NEW);tm=setTimeout(pPng,D.done)}
+function pPng(){ph("png",4,.85);tm=setTimeout(pOut,D.png)}
+function pOut(){stage.dataset.ph="out";tm=setTimeout(loop,D.out)}
+function start(){if(running||calm)return;running=true;heroEl.classList.add("demo");loop()}
+function stop(){running=false;clearTimeout(tm)}
+function rest(){delete stage.dataset.ph;hsay.textContent=T.s1_say[ko()];stp.textContent=""}
+
+setLang(lang);
+$$("[data-lang]").forEach(b=>b.addEventListener("click",()=>{
+  document.title=ko()?"Pinch 핀치 - AI가 설계하고 Blender가 제작":"Pinch - AI designs it, Blender builds it";
+  $(".st.s1").style.setProperty("--dur",ko()?"3.3s":"4.3s");
+  if(calm||!running)rest();else{setStep(step);if(stage.dataset.ph!=="type")hsay.textContent=T.s1_say[ko()]}
+}));
+document.title=ko()?"Pinch 핀치 - AI가 설계하고 Blender가 제작":"Pinch - AI designs it, Blender builds it";
+$(".st.s1").style.setProperty("--dur",ko()?"3.3s":"4.3s");
+moveSel(0);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>moveSel(selI));
+if(calm)rest();
+else{
+  stage.dataset.ph="type";tiles[NEW].classList.add("new");
+  let seen=false;
+  new IntersectionObserver(es=>es.forEach(e=>{seen=e.isIntersecting;if(seen&&!document.hidden)tm=setTimeout(start,running?0:900);else stop()}),{threshold:.3}).observe(stage);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();else if(seen)start()});
+}
+
+/* 섹션 사이 선 */
+if(!calm){
+  const lo=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("lit");lo.unobserve(e.target)}}),{rootMargin:"0px 0px -12% 0px"});
+  $$(".band").forEach(b=>lo.observe(b));
+}
+
+/* 등장 순서: 같은 줄의 카드가 왼쪽부터 조금씩 늦게 */
+[".crew .pal",".outs .out"].forEach(s=>$$(s).forEach((e,i)=>e.style.setProperty("--i",(i*.07).toFixed(2)+"s")));
+
+/* 유리 테두리 빛: 화면에 보이는 카드만, 프레임당 한 번 */
+if(fine&&!calm){
+  const spots=$$(".card,.pal,.stage,.frame,.final,.bridge"),live=new Set();
+  spots.forEach(s=>{const r=document.createElement("i");r.className="rim";r.setAttribute("aria-hidden","true");s.appendChild(r);s._rim=r});
+  const so=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)live.add(e.target);else{live.delete(e.target);e.target._rim.classList.remove("near")}}));
+  spots.forEach(s=>so.observe(s));
+  let px=0,py=0,gx=0,gy=0,tx=0,ty=0,queued=false,glowOn=false;
+  function paint(){queued=false;live.forEach(s=>{const r=s.getBoundingClientRect(),near=px>r.left-180&&px<r.right+180&&py>r.top-180&&py<r.bottom+180;s._rim.classList.toggle("near",near);if(near){s._rim.style.setProperty("--mx",(px-r.left).toFixed(0)+"px");s._rim.style.setProperty("--my",(py-r.top).toFixed(0)+"px")}})}
+  /* 무대 뒤 빛은 마우스 쪽으로 조금만, 느리게 따라감 */
+  function drift(){gx+=(tx-gx)*.045;gy+=(ty-gy)*.045;heroEl.style.setProperty("--gx",gx.toFixed(1)+"px");heroEl.style.setProperty("--gy",gy.toFixed(1)+"px");if(Math.abs(tx-gx)+Math.abs(ty-gy)>.3)requestAnimationFrame(drift);else glowOn=false}
+  addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;px=e.clientX;py=e.clientY;if(!queued){queued=true;requestAnimationFrame(paint)}
+    if(scrollY<innerHeight){tx=(px/innerWidth-.5)*44;ty=(py/innerHeight-.5)*30;if(!glowOn){glowOn=true;requestAnimationFrame(drift)}}},{passive:true});
+  addEventListener("scroll",()=>{if(!queued){queued=true;requestAnimationFrame(paint)}},{passive:true});
+  document.addEventListener("pointerleave",()=>live.forEach(s=>s._rim.classList.remove("near")));
+}
+}
+</script>
+</body>
+</html>
