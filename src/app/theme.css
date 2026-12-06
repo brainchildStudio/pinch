@@ -7,7 +7,7 @@
  *   3. 새 색을 만들지 않는다. 면은 --ink-*, 글자는 --tx-*, 선은 --line-*, 심각도는 --err/--warn/--ok.
  *   4. 블루(--accent)는 「내보내기」 단추에만 쓴다. 켜진 스위치와 초점 핀은 중립(--sel)이다.
  *
- * 값의 출처: .omc/samples/kiln-blue/blue.css (12-06 사용자 확정 시안).
+ * 값의 출처: .omc/samples/kiln-blue/blue.css (12-06 사용자 확정 시안). 강조색은 12-07 브랜드 남보라 #7488ff 로 바꿈, 채운 단추 글자는 --accent-fg(흰 글자는 대비 부족).
  */
 .pinch-app {
   /* 면 */
@@ -32,8 +32,9 @@
   --line-18: #dfe6ff2e;
   --sheen: #e6ecff14;
   /* 강조: 내보내기 하나 */
-  --accent: #4d6bff;
-  --accent-bg: #4d6bff26;
+  --accent: #7488ff;
+  --accent-bg: #7488ff26;
+  --accent-fg: #0b0d14;
   /* 심각도 */
   --err: #e2677f;
   --warn: #d6b84f;
@@ -43,7 +44,7 @@
   --ok-bg: #62b58b1f;
   /* 선택·초점·켜짐은 중립 */
   --sel: #10131c;
-  --sel-ring: #4d6bff59;
+  --sel-ring: #7488ff59;
   --on: #e3e8ff;
   --on-fg: #10131c;
   /* 반경 */

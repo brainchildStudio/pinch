@@ -93,7 +93,7 @@
 }
 .pinch-app .k-btn.is-fire.is-ready {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
   box-shadow: inset 0 1px 0 #ffffff26, 0 1px 2px #00000059;
 }
 .pinch-app .k-btn.is-fire.is-ready:hover:not(:disabled) {

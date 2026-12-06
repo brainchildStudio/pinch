@@ -997,7 +997,7 @@ html.thumb .pinch-app {
 /* 형태 확인 토글 */
 .k-w3 .k3-vtool button.t.is-on {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
 }
 
 /* 보내기 전 요약, 진행 단계, 후보 고르기, 보관한 후보 */
@@ -1039,7 +1039,7 @@ html.thumb .pinch-app {
 .k-w3 .k3-steps li.is-now {
   background: var(--accent);
   box-shadow: none;
-  color: #fff;
+  color: var(--accent-fg);
   animation: k3-pulse 1.2s ease-in-out infinite;
 }
 .k-w3 .k3-stepone {

@@ -309,7 +309,7 @@ function Lights({ id }: { id: LightId }) {
 }
 
 const SHAPE_MAT = new StdMat({ color: '#cfcfd4', roughness: 0.85, metalness: 0 })
-const WIRE_MAT = new MeshBasicMaterial({ color: '#4d6bff', wireframe: true })
+const WIRE_MAT = new MeshBasicMaterial({ color: '#7488ff', wireframe: true })
 const SPIN_SEC = 3.5
 
 /** 확인용 재질을 모델에서 걷어 낸다(원래 재질로) */
