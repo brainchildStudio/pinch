@@ -776,7 +776,7 @@ function Workbench() {
     <div className="pinch-app k-wk k-w3" data-ai-flash={aiFlash.join(' ')}>
       <header className="k-top">
         <div className="k-brand">
-          <Icon name="pinch" />
+          <img className="k-logo" src="/brand/mark-22.png" srcSet="/brand/mark-44.png 2x, /brand/mark-66.png 3x" width={22} height={22} alt="" />
           Pinch
         </div>
         <ol className="k-steps" aria-label={t('w3.steps')}>
