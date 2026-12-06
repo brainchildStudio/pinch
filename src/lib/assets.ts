@@ -19,8 +19,7 @@ export const CHARACTERS: Asset[] = [
   { id: "hochi", name: "호치" },
   { id: "solchi", name: "솔치" },
   { id: "tachi", name: "타치" },
-  { id: "sofchi", name: "소프치" },
-  // 붐치·단디는 다시 빚는 중이라 목록에서 숨김(12-06). 모델 파일 boomchi.glb·dandi.glb 는 그대로 둔다
+  // 붐치·단디는 다시 빚는 중이라 목록에서 숨김(12-06). 소프치도 목록에서 뺌(12-06, 사용자). 모델 파일은 그대로 둔다
 ].map((c) => ({ ...c, kind: "character" as const, files: { clay: `${base}models/${c.id}.glb` }, thumb: `${base}thumbs/${c.id}.png` }));
 
 type IconEntry = { id: string; name: string; files: Partial<Record<Finish, string>>; thumb: string };

@@ -17,7 +17,7 @@ const ok = (c: boolean, msg: string) => {
 };
 const base = { assetId: "menchi", rotation: { x: 0, y: 0, z: 0 }, distance: 5.5, fov: 32, background: { mode: "transparent" }, light: "soft", finish: "clay", charFinish: "original", shadow: 0.3, pan: { x: 0, y: 0 }, tint: "", face: "smile", pose: "" };
 const hash = (s: object) => `#s=${Buffer.from(encodeURIComponent(JSON.stringify({ ...base, ...s }))).toString("base64")}`;
-const chars = ["menchi", "hochi", "tachi", "sofchi", "solchi"];
+const chars = ["menchi", "hochi", "tachi", "solchi"];
 const angles: Record<string, { x: number; y: number; z: number }> = { front: { x: 0, y: 0, z: 0 }, tq: { x: 8, y: 35, z: 0 } };
 const poses = ["", "wave", "cheer", "jump", "run", "walk", "dance", "curious", "lookup", "shy"];
 
