@@ -1,0 +1,153 @@
+/*
+ * 핀치 앱 테마 (킬른 구조 위에 블루 톤, 어두운 작업 앱).
+ *
+ * 쓰는 법
+ *   1. 화면 루트에 className="pinch-app" 을 단다. 토큰과 기본 글꼴은 이 범위 안에서만 걸린다.
+ *   2. 이 파일은 토큰(변수)과 바탕만 정한다. 버튼·패널 같은 부품은 kit.css 와 kit.tsx.
+ *   3. 새 색을 만들지 않는다. 면은 --ink-*, 글자는 --tx-*, 선은 --line-*, 심각도는 --err/--warn/--ok.
+ *   4. 블루(--accent)는 「내보내기」 단추에만 쓴다. 켜진 스위치와 초점 핀은 중립(--sel)이다.
+ *
+ * 값의 출처: .omc/samples/kiln-blue/blue.css (12-06 사용자 확정 시안).
+ */
+.pinch-app {
+  /* 면 */
+  --ink-0f: #0b0d14;
+  --ink-12: #0e1119;
+  --ink-14: #10131c;
+  --ink-1f: #181c29;
+  --ink-25: #1e2333;
+  --ink-2a: #232939;
+  --ink-2f: #293043;
+  --ink-3a: #343c54;
+  --ink-4a: #454e6a;
+  /* 글자 4단 */
+  --tx-f0: #edf0fa;
+  --tx-98: #99a1ba;
+  --tx-80: #7c849e;
+  --tx-56: #535a74;
+  /* 선 */
+  --line-05: #dfe6ff0d;
+  --line-08: #dfe6ff14;
+  --line-12: #dfe6ff1f;
+  --line-18: #dfe6ff2e;
+  --sheen: #e6ecff14;
+  /* 강조: 내보내기 하나 */
+  --accent: #4d6bff;
+  --accent-bg: #4d6bff26;
+  /* 심각도 */
+  --err: #e2677f;
+  --warn: #d6b84f;
+  --ok: #62b58b;
+  --err-bg: #e2677f1f;
+  --warn-bg: #d6b84f1f;
+  --ok-bg: #62b58b1f;
+  /* 선택·초점·켜짐은 중립 */
+  --sel: #10131c;
+  --sel-ring: #4d6bff59;
+  --on: #e3e8ff;
+  --on-fg: #10131c;
+  /* 반경 */
+  --r-s: 4px;
+  --r-m: 5px;
+  --r-l: 7px;
+  --r-xl: 14px;
+  /* 그림자 */
+  --shadow-card: 0 4px 12px -2px #00000040;
+  --shadow-menu: 0 8px 24px #00000073;
+  --raise-shadow: 0 4px 12px -2px #0a0d1640, inset 0 1px 8px 0 #dfe6ff14;
+  /* 높이 */
+  --h-head: 40px;
+  --h-row: 36px;
+  --h-fld: 22px;
+  --h-bar: 26px;
+  /* 글자 */
+  --sans: 'Pretendard Variable', Pretendard, ui-sans-serif, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  --mono: ui-monospace, 'DM Mono', 'SF Mono', Menlo, monospace;
+  --fs-2xs: 10px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --ease: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+
+  color: var(--tx-f0);
+  font: 450 var(--fs-sm) / 16px var(--sans);
+  letter-spacing: -0.004em;
+  -webkit-font-smoothing: antialiased;
+  background: radial-gradient(circle at 1px 1px, #c8d4ff12 1px, transparent 1.4px) -1px -1px / 40px 40px, var(--ink-14);
+  color-scheme: dark;
+}
+.pinch-app *,
+.pinch-app *::before,
+.pinch-app *::after {
+  box-sizing: border-box;
+}
+.pinch-app button,
+.pinch-app input,
+.pinch-app textarea {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+.pinch-app button {
+  cursor: pointer;
+}
+.pinch-app button:disabled {
+  cursor: not-allowed;
+}
+.pinch-app a {
+  color: inherit;
+  text-decoration: none;
+}
+.pinch-app svg {
+  display: block;
+  flex: none;
+}
+.pinch-app ul,
+.pinch-app ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pinch-app h1,
+.pinch-app h2,
+.pinch-app h3,
+.pinch-app p,
+.pinch-app dl,
+.pinch-app dd {
+  margin: 0;
+}
+.pinch-app ::selection {
+  background: #dfe6ff33;
+}
+.pinch-app :focus-visible {
+  outline: 2px solid #dfe6ff80;
+  outline-offset: 1px;
+}
+/* 숫자와 코드는 mono. 쓰는 곳: className="k-m" */
+.pinch-app .k-m {
+  font-family: var(--mono);
+  font-weight: 500;
+  font-size: 0.92em;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+/* 가는 스크롤바 */
+.pinch-app * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3a) transparent;
+}
+
+/* 문서 바탕: 화면 전체를 앱이 채운다 */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: #10131c;
+}
+html.thumb,
+html.thumb body,
+html.thumb #root {
+  background: transparent;
+}

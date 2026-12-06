@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 // 보기 기즈모의 순수 계산. 카메라가 아니라 모델 각도를 바꾸는 장면에 맞춘다.
 import { LIMITS, clamp, wrapDegrees, type Pan, type Rotation, type SceneState } from './scene.ts'
 
@@ -6,12 +7,12 @@ export type AxisEnd = { id: string; axis: AxisId; sign: 1 | -1; label: string; r
 
 /** 끝 원 여섯. 그 끝이 카메라를 보게 하는 각도. 옆·정면·뒤·위에서는 각도 프리셋과 같은 값 */
 export const AXIS_ENDS: AxisEnd[] = [
-  { id: '+x', axis: 'x', sign: 1, label: '오른쪽 보기', rotation: { x: 0, y: -90, z: 0 } },
-  { id: '-x', axis: 'x', sign: -1, label: '옆 보기', rotation: { x: 0, y: 90, z: 0 } },
-  { id: '+y', axis: 'y', sign: 1, label: '위에서 보기', rotation: { x: 90, y: 0, z: 0 } },
-  { id: '-y', axis: 'y', sign: -1, label: '아래에서 보기', rotation: { x: -90, y: 0, z: 0 } },
-  { id: '+z', axis: 'z', sign: 1, label: '정면 보기', rotation: { x: 0, y: 0, z: 0 } },
-  { id: '-z', axis: 'z', sign: -1, label: '뒤 보기', rotation: { x: 0, y: 180, z: 0 } },
+  { id: '+x', axis: 'x', sign: 1, get label() { return t('gz.right') }, rotation: { x: 0, y: -90, z: 0 } },
+  { id: '-x', axis: 'x', sign: -1, get label() { return t('gz.side') }, rotation: { x: 0, y: 90, z: 0 } },
+  { id: '+y', axis: 'y', sign: 1, get label() { return t('gz.top') }, rotation: { x: 90, y: 0, z: 0 } },
+  { id: '-y', axis: 'y', sign: -1, get label() { return t('gz.bottom') }, rotation: { x: -90, y: 0, z: 0 } },
+  { id: '+z', axis: 'z', sign: 1, get label() { return t('gz.front') }, rotation: { x: 0, y: 0, z: 0 } },
+  { id: '-z', axis: 'z', sign: -1, get label() { return t('gz.back') }, rotation: { x: 0, y: 180, z: 0 } },
 ]
 
 /** 끌기 한 번의 화면 이동(픽셀)을 각도로. 화면 끌기 회전과 같은 비율 */

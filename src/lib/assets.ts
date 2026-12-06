@@ -15,11 +15,11 @@ export type Asset = {
 const base = import.meta.env?.BASE_URL ?? "/";
 
 export const CHARACTERS: Asset[] = [
-  { id: "boomchi", name: "붐치" },
-  { id: "hochi", name: "호치" },
-  { id: "solchi", name: "솔치" },
   { id: "menchi", name: "멘치" },
+  { id: "hochi", name: "호치" },
+  { id: "boomchi", name: "붐치" },
   { id: "dandi", name: "단디" },
+  { id: "solchi", name: "솔치" },
 ].map((c) => ({ ...c, kind: "character" as const, files: { clay: `${base}models/${c.id}.glb` }, thumb: `${base}thumbs/${c.id}.png` }));
 
 type IconEntry = { id: string; name: string; files: Partial<Record<Finish, string>>; thumb: string };

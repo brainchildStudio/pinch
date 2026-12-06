@@ -9,3 +9,6 @@ export const BACKGROUND_SWATCHES: { name: string; color: string }[] = [
 ];
 
 export const HEX6 = /^#[0-9a-fA-F]{6}$/;
+
+/** 주색 바꾸기 견본. 이름 말고 임의 값이다 */
+export const TINT_SWATCHES = ["#e2677f", "#e9863a", "#e9c46a", "#62b58b", "#2b6cff", "#a06cd5"];

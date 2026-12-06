@@ -1,6 +1,8 @@
+import { t } from '../i18n'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { AXIS_ENDS, dragDistance, dragPan, dragRotation, lerpRotation, projectAxis, type AxisEnd } from '../lib/gizmo.ts'
 import type { Rotation, SceneState } from '../lib/scene.ts'
+import { Icon } from './icons'
 
 const C = 46 // 기즈모 가운데(92 칸의 절반)
 const R = 29 // 축 끝까지의 반지름
@@ -80,7 +82,7 @@ export function ViewGizmo({ state, onChange, onPreview }: Props) {
       g.cur = { ...g.cur, distance }
       onChange({ distance })
     } else {
-      const h = ev.currentTarget.closest('.vp-wrap')?.querySelector<HTMLElement>('.stage')?.clientHeight ?? 400
+      const h = ev.currentTarget.closest('.k3-center')?.querySelector<HTMLElement>('.k3-frame')?.clientHeight ?? 400
       const pan = dragPan(g.cur, dx, dy, h)
       g.cur = { ...g.cur, pan }
       onChange({ pan })
@@ -110,26 +112,26 @@ export function ViewGizmo({ state, onChange, onPreview }: Props) {
   }
 
   return (
-    <div className="gz" data-testid="gizmo">
+    <div className="k3-gz" data-testid="gizmo">
       <svg
-        className="gz-disc"
+        className="k3-gzv"
         viewBox="0 0 92 92"
         role="group"
-        aria-label={'보기 기즈모. 끌어서 회전, 축 끝을 눌러 그 방향 보기'}
+        aria-label={t('vg.label')}
         data-testid="gizmo-disc"
         onPointerDown={down('rot')}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
       >
-        <title>{'회전'}</title>
-        <circle className="gz-bg" cx={C} cy={C} r="44" />
+        <title>{t('vg.rotate')}</title>
+        <circle className="k3-gzbg" cx={C} cy={C} r="44" />
         {ends.map(({ e, p }) => {
           const x = C + p.x * R
           const y = C - p.y * R
           const pos = e.sign === 1
           return (
-            <g key={e.id} className={`gz-end is-${e.axis} ${pos ? 'is-pos' : 'is-neg'}`} style={{ opacity: 0.55 + 0.45 * ((p.depth + 1) / 2) }}>
+            <g key={e.id} className={`k3-gze is-${e.axis} ${pos ? 'is-pos' : 'is-neg'}`} style={{ opacity: 0.55 + 0.45 * ((p.depth + 1) / 2) }}>
               {pos && <line x1={C} y1={C} x2={x} y2={y} />}
               <g data-end={e.id} data-testid={`gz-${e.id}`} role="button" tabIndex={0} aria-label={e.label} onKeyDown={key(e)}>
                 <title>{e.label}</title>
@@ -145,12 +147,12 @@ export function ViewGizmo({ state, onChange, onPreview }: Props) {
           )
         })}
       </svg>
-      <div className="gz-tools">
-        <button type="button" className={`gz-btn ${zoomOn ? 'is-on' : ''}`} aria-label={'확대·축소. 위아래로 끌기'} title={'확대·축소'} data-testid="gizmo-zoom" onPointerDown={down('zoom')} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={zoomKey}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="7" cy="7" r="4" /><path d="M10 10l3 3" /></svg>
+      <div className="k3-gzt">
+        <button type="button" className={`k3-gzb ${zoomOn ? 'is-on' : ''}`} aria-label={t('vg.zoomLabel')} title={t('vg.zoom')} data-testid="gizmo-zoom" onPointerDown={down('zoom')} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={zoomKey}>
+          <Icon name="search" />
         </button>
-        <button type="button" className={`gz-btn ${panOn ? 'is-on' : ''}`} aria-label={'화면 이동. 끌기'} title={'화면 이동'} data-testid="gizmo-pan" onPointerDown={down('pan')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5.5 8V3.8a1 1 0 0 1 2 0V7M7.5 7V2.8a1 1 0 0 1 2 0V7M9.5 7V3.8a1 1 0 0 1 2 0V9M5.5 8L4.4 6.6a1 1 0 0 0-1.6 1.2L5 11.6c.8 1.5 2 2.4 3.6 2.4h.6c2 0 3.3-1.5 3.3-3.6V9" /></svg>
+        <button type="button" className={`k3-gzb ${panOn ? 'is-on' : ''}`} aria-label={t('vg.panLabel')} title={t('vg.pan')} data-testid="gizmo-pan" onPointerDown={down('pan')} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+          <Icon name="hand" />
         </button>
       </div>
     </div>

@@ -29,7 +29,7 @@ export function redo<T>(h: History<T>): History<T> {
 export const canUndo = <T>(h: History<T>) => h.past.length > 0;
 export const canRedo = <T>(h: History<T>) => h.future.length > 0;
 
-const GROUPABLE = new Set(["rotation", "distance", "fov", "pan", "background"]);
+const GROUPABLE = new Set(["rotation", "distance", "fov", "pan", "background", "shadow"]);
 
 /** 변경 조각의 묶음 이름. 연속으로 바뀌는 값만 묶고, 나머지(선택, 프리셋 버튼 등)는 매번 한 단계. */
 export function groupKeyOf(patch: object): string | null {

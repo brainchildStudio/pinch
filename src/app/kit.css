@@ -1,0 +1,586 @@
+/*
+ * 킬른 앱 공통 부품 스타일. theme.css 의 토큰 위에서만 쓴다(.pinch-app 범위).
+ * React 부품은 kit.tsx, 아이콘은 icons.tsx.
+ *
+ * 쓰는 법 (HM, ST 도 그대로)
+ *   버튼     .k-btn  + is-primary(흰 주 버튼) | is-ghost(글자만) | is-fire(내보내기, 블루) | is-danger | is-sm | is-block
+ *   아이콘   .k-ib   (22px 아이콘 단추, is-on 이면 돋움)
+ *   세그먼트 .k-seg > button(.is-on)
+ *   스위치   .k-switch(.is-on)  켜짐은 중립
+ *   입력     .k-field(라벨 줄) > .k-val , .k-input(우물 입력칸, input 과 textarea 공통)
+ *   패널     .k-panel > .k-ph(머리) + .k-pb(몸)
+ *   칩·배지  .k-chip(is-solid) , .k-dot(is-err|is-warn|is-ok) , .k-num(핀 번호, is-err|is-warn) , .k-kbd
+ *   바닥 막대 .k-status > .k-it , .k-sp , .k-rt
+ *   시트     .k-scrim > .k-modal , .k-modal-actions , .k-check
+ */
+
+/* 버튼 */
+.pinch-app .k-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  color: var(--tx-f0);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow: inset 0 1px 0 var(--sheen), 0 1px 2px #00000040;
+  transition: background var(--ease), transform var(--ease), opacity var(--ease);
+}
+.pinch-app .k-btn:hover:not(:disabled) {
+  background: linear-gradient(var(--ink-4a), var(--ink-3a));
+}
+.pinch-app .k-btn:active:not(:disabled) {
+  transform: translateY(0.5px);
+}
+.pinch-app .k-btn:disabled {
+  opacity: 0.45;
+}
+.pinch-app .k-btn.is-sm {
+  height: 22px;
+  padding: 0 8px;
+  font-size: var(--fs-xs);
+}
+.pinch-app .k-btn.is-block {
+  display: flex;
+  width: 100%;
+  height: 28px;
+}
+/* 흰 주 버튼 */
+.pinch-app .k-btn.is-primary {
+  background: #e3e8ff;
+  color: #10131c;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 #ffffffcc, 0 1px 2px #00000059;
+}
+.pinch-app .k-btn.is-primary:hover:not(:disabled) {
+  background: #fff;
+}
+.pinch-app .k-btn.is-primary:active:not(:disabled) {
+  background: #c5ccea;
+  box-shadow: inset 0 1px 2px #00000033;
+}
+.pinch-app .k-btn.is-primary .k-m {
+  font-size: var(--fs-2xs);
+  background: #10131c;
+  color: #e3e8ff;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.pinch-app .k-btn.is-ghost {
+  background: none;
+  box-shadow: none;
+  color: var(--tx-98);
+}
+.pinch-app .k-btn.is-ghost:hover:not(:disabled) {
+  background: var(--line-05);
+  color: var(--tx-f0);
+}
+/* 내보내기: 블루는 여기에만. 못 낼 때는 블루 칩 바탕에 흐린 글자 */
+.pinch-app .k-btn.is-fire {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: none;
+}
+.pinch-app .k-btn.is-fire:disabled {
+  opacity: 0.62;
+}
+.pinch-app .k-btn.is-fire.is-ready {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: inset 0 1px 0 #ffffff26, 0 1px 2px #00000059;
+}
+.pinch-app .k-btn.is-fire.is-ready:hover:not(:disabled) {
+  background: #6580ff;
+}
+.pinch-app .k-btn.is-fire.is-done:disabled,
+.pinch-app .k-btn.is-fire.is-done {
+  background: var(--ok-bg);
+  color: var(--ok);
+  opacity: 1;
+}
+.pinch-app .k-btn.is-danger {
+  background: var(--err-bg);
+  color: var(--err);
+  box-shadow: inset 0 0 0 1px #e2677f40;
+}
+.pinch-app .k-btn.is-danger:hover:not(:disabled) {
+  background: #e2677f33;
+}
+/* 비활성 위험 단추는 색을 빼서 눌리는 단추로 읽히지 않게 */
+.pinch-app .k-btn.is-danger:disabled {
+  background: transparent;
+  color: var(--tx-56);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  opacity: 1;
+}
+
+/* 아이콘 단추 */
+.pinch-app .k-ib {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: none;
+  display: grid;
+  place-items: center;
+  color: var(--tx-98);
+}
+.pinch-app .k-ib:hover {
+  background: var(--line-05);
+  color: var(--tx-f0);
+}
+.pinch-app .k-ib.is-on {
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  box-shadow: inset 0 1px 0 var(--sheen);
+  color: var(--tx-f0);
+}
+
+/* 아이콘 */
+.pinch-app .k-ic {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pinch-app .k-ic.is-s {
+  width: 12px;
+  height: 12px;
+}
+.pinch-app .k-ic.is-xs {
+  width: 10px;
+  height: 10px;
+}
+
+/* 세그먼트 */
+.pinch-app .k-seg {
+  display: inline-flex;
+  gap: 1px;
+  padding: 2px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+}
+.pinch-app .k-seg > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+}
+.pinch-app .k-seg > button:hover {
+  color: var(--tx-f0);
+}
+.pinch-app .k-seg > button.is-on {
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  color: var(--tx-f0);
+  box-shadow: inset 0 1px 0 var(--sheen);
+}
+.pinch-app .k-seg > button .k-ic {
+  width: 12px;
+  height: 12px;
+}
+.pinch-app .k-seg.is-sm > button {
+  height: 18px;
+  padding: 0 7px;
+}
+
+/* 스위치: 끔은 우물에 회색 손잡이, 켬은 중립 */
+.pinch-app .k-switch {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--ink-1f);
+  box-shadow: inset 0 0 0 1px #dfe6ff0f, inset 0 1px 2.5px #0009;
+  transition: background var(--ease);
+}
+.pinch-app .k-switch::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #8c8c8c;
+  box-shadow: 0 1px 3px #00000080;
+  transition: left var(--ease), background var(--ease);
+}
+.pinch-app .k-switch.is-on {
+  background: var(--on);
+  box-shadow: inset 0 1px 2px #0000004d;
+}
+.pinch-app .k-switch.is-on::after {
+  left: 14px;
+  background: var(--on-fg);
+}
+
+/* 컨트롤 줄과 우물 입력칸 */
+.pinch-app .k-field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--h-fld);
+  padding: 0 8px;
+  border-radius: var(--r-m);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.pinch-app .k-field + .k-field {
+  margin-top: 4px;
+}
+.pinch-app .k-field .k-val {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tx-f0);
+}
+.pinch-app .k-input {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-f0);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  outline: none;
+  transition: box-shadow var(--ease);
+}
+.pinch-app .k-input::placeholder {
+  color: var(--tx-56);
+}
+.pinch-app .k-input:focus {
+  box-shadow: inset 0 0 0 1px var(--line-18);
+}
+.pinch-app textarea.k-input {
+  resize: vertical;
+}
+.pinch-app .k-input.is-off {
+  color: var(--tx-98);
+}
+.pinch-app .k-label {
+  display: grid;
+  gap: 4px;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+
+/* 패널 */
+.pinch-app .k-panel {
+  position: relative;
+  background: var(--ink-1f);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-card), inset 0 0 0 1px var(--line-08), inset 0 1px 8px 0 #dfe6ff0a;
+  min-height: 0;
+}
+.pinch-app .k-ph {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--h-head);
+  flex: none;
+  padding: 0 10px 0 14px;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+}
+.pinch-app .k-ph h2 {
+  font: inherit;
+}
+.pinch-app .k-ph > .k-ic {
+  color: var(--tx-98);
+}
+.pinch-app .k-ph .k-c {
+  font-weight: 450;
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+}
+.pinch-app .k-ph .k-r {
+  margin-left: auto;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+.pinch-app .k-pb {
+  padding: 0 10px 10px;
+}
+.pinch-app .k-sec {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 2px;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+
+/* 칩, 점, 번호, 키 */
+.pinch-app .k-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: var(--r-s);
+  font-size: var(--fs-2xs);
+  font-weight: 450;
+  color: var(--tx-80);
+  box-shadow: inset 0 0 0 1px var(--line-12);
+  white-space: nowrap;
+}
+.pinch-app .k-chip.is-solid {
+  color: var(--tx-f0);
+  background: var(--ink-2a);
+  box-shadow: inset 0 1px 0 #ffffff0f;
+}
+.pinch-app .k-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--tx-80);
+}
+.pinch-app .k-dot.is-err {
+  background: var(--err);
+}
+.pinch-app .k-dot.is-warn {
+  background: var(--warn);
+}
+.pinch-app .k-dot.is-ok {
+  background: var(--ok);
+}
+.pinch-app .k-dot.is-ring {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--tx-80);
+}
+.pinch-app .k-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font: 600 9px / 1 var(--mono);
+  letter-spacing: -0.04em;
+  color: #fff;
+  background: var(--err);
+}
+.pinch-app .k-num.is-warn {
+  background: var(--warn);
+  color: #2b2410;
+}
+.pinch-app .k-kbd {
+  display: inline-grid;
+  place-items: center;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--r-s);
+  font: 500 10px var(--mono);
+  color: var(--tx-98);
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  box-shadow: inset 0 1px 0 var(--sheen);
+}
+.pinch-app .k-note {
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+}
+.pinch-app .k-muted {
+  color: var(--tx-80);
+}
+
+/* 바닥 상태 막대 26px */
+.pinch-app .k-status {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: none;
+  height: var(--h-bar);
+  padding: 0 12px;
+  background: var(--ink-12);
+  box-shadow: inset 0 1px 0 var(--line-08);
+  font-size: var(--fs-xs);
+  color: var(--tx-80);
+  white-space: nowrap;
+  z-index: 3;
+}
+.pinch-app .k-status .k-it {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.pinch-app .k-status .k-it .k-ic {
+  width: 12px;
+  height: 12px;
+}
+.pinch-app .k-status .k-it .k-m {
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.pinch-app .k-status .k-sp {
+  width: 1px;
+  height: 12px;
+  background: var(--line-12);
+}
+.pinch-app .k-status .k-rt {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.pinch-app .k-status .k-lang {
+  display: flex;
+  gap: 2px;
+}
+.pinch-app .k-status .k-lang button {
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--tx-56);
+  font: inherit;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.pinch-app .k-status .k-lang button:hover {
+  color: var(--tx-80);
+}
+.pinch-app .k-status .k-lang button.is-on {
+  background: var(--line-12);
+  color: var(--tx-f0);
+}
+
+/* 시트 */
+.pinch-app .k-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #0a0d16cc;
+  backdrop-filter: blur(2px);
+}
+.pinch-app .k-modal {
+  width: 400px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  display: grid;
+  gap: 10px;
+  padding: 16px 16px 14px;
+  border-radius: var(--r-xl);
+  background: var(--ink-1f);
+  box-shadow: var(--shadow-menu), inset 0 0 0 1px var(--line-12), inset 0 1px 8px 0 #dfe6ff0a;
+}
+.pinch-app .k-modal h2 {
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+.pinch-app .k-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 2px;
+}
+.pinch-app .k-modal-target {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 550;
+}
+.pinch-app .k-facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+}
+.pinch-app .k-facts > div {
+  padding: 7px 9px 8px;
+  display: grid;
+  gap: 2px;
+}
+.pinch-app .k-facts > div + div {
+  box-shadow: inset 1px 0 0 var(--line-08);
+}
+.pinch-app .k-facts dt {
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+}
+.pinch-app .k-facts dd {
+  color: var(--tx-f0);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+/* 체크 상자: 켜짐은 중립 */
+.pinch-app .k-check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  color: var(--tx-f0);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.pinch-app .k-check i {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-18);
+  display: grid;
+  place-items: center;
+}
+.pinch-app .k-check.is-on i {
+  background: var(--on);
+  box-shadow: inset 0 1px 2px #0000004d;
+}
+.pinch-app .k-check.is-on i::after {
+  content: '';
+  width: 7px;
+  height: 4px;
+  margin-top: -2px;
+  border-left: 1.6px solid var(--on-fg);
+  border-bottom: 1.6px solid var(--on-fg);
+  transform: rotate(-45deg);
+}
+.pinch-app .k-check:has(:focus-visible) i {
+  outline: 2px solid #dfe6ff80;
+  outline-offset: 1px;
+}
+.pinch-app .k-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

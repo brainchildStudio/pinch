@@ -97,7 +97,7 @@ describe("validateIcon", () => {
 describe("prompts", () => {
   it("장면 글에 상태와 자산이 들어감", () => {
     const p = scenePrompt(DEFAULT_STATE, [{ id: "coin", name: "동전" }], "돌려줘");
-    expect(p).toContain('"assetId":"boomchi"');
+    expect(p).toContain('"assetId":"menchi"');
     expect(p).toContain("coin: 동전");
     expect(p).toContain("돌려줘");
   });

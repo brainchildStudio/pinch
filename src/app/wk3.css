@@ -1,0 +1,863 @@
+/*
+ * 3D 작업대. 루트는 <div className="pinch-app k-wk k-w3">. 위 바와 오른쪽 패널의 틀은 wk.css 를 그대로 쓰고,
+ * 여기에는 3D 작업대에만 있는 것(자산 목록, 보기, 속성 구역)만 둔다.
+ */
+/* 왼쪽: 자산 */
+.k-w3 .k-left .k3-assets {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.k-w3 .k3-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  margin: 0 10px 8px;
+  padding: 0 8px;
+  border-radius: var(--r-m);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-80);
+}
+.k-w3 .k3-search:focus-within {
+  box-shadow: inset 0 0 0 1px var(--line-18);
+}
+.k-w3 .k3-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: var(--fs-sm);
+}
+.k-w3 .k3-search input::placeholder {
+  color: var(--tx-80);
+}
+.k-w3 .k3-kinds {
+  display: flex;
+  margin: 0 10px 8px;
+}
+.k-w3 .k3-kinds > button {
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+}
+.k-w3 .k3-kinds b {
+  color: var(--tx-56);
+  font-size: var(--fs-2xs);
+}
+.k-w3 .k3-alist {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 6px 6px;
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+.k-w3 .k3-as {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-l);
+}
+.k-w3 .k3-as.is-on {
+  background: var(--ink-25);
+  box-shadow: inset 0 0 0 1px var(--line-12), inset 0 1px 0 #ffffff0a;
+}
+.k-w3 .k3-pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 4px 0 8px;
+  border: 0;
+  border-radius: var(--r-l);
+  background: none;
+  text-align: left;
+  font-size: 12.5px;
+}
+.k-w3 .k3-as:not(.is-on) .k3-pick:hover {
+  background: var(--line-05);
+}
+.k-w3 .k3-as.is-on .k3-pick {
+  font-weight: 600;
+}
+.k-w3 .k3-tl {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  color: var(--tx-80);
+}
+.k-w3 .k3-tl img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.k-w3 .k3-an {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.k-w3 .k3-pick small {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--tx-56);
+}
+.k-w3 .k3-dev {
+  flex: none;
+  margin-left: auto;
+  font-style: normal;
+  font-size: var(--fs-2xs);
+  color: var(--tx-56);
+  padding: 0 5px;
+  height: 14px;
+  line-height: 14px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line-12);
+}
+.k-w3 .k3-pick small:has(+ .k3-dev),
+.k-w3 .k3-dev + small {
+  margin-left: 6px;
+}
+.k-w3 .k3-chk {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-18);
+  color: var(--on-fg);
+  opacity: 0;
+}
+.k-w3 .k3-as:hover .k3-chk,
+.k-w3 .k3-chk:focus-visible,
+.k-w3 .k3-chk.is-on {
+  opacity: 1;
+}
+.k-w3 .k3-chk.is-on {
+  background: var(--on);
+  box-shadow: none;
+}
+.k-w3 .k3-del {
+  flex: none;
+  height: 18px;
+  min-width: 18px;
+  margin-right: 6px;
+  padding: 0 5px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--tx-80);
+  font-size: var(--fs-2xs);
+}
+.k-w3 .k3-as:hover .k3-del,
+.k-w3 .k3-del:focus-visible,
+.k-w3 .k3-del.is-ask {
+  display: flex;
+}
+.k-w3 .k3-del:hover {
+  color: var(--err);
+}
+.k-w3 .k3-del.is-ask {
+  background: var(--err-bg);
+  color: var(--err);
+}
+.k-w3 .k3-aempty {
+  display: grid;
+  gap: 4px;
+  padding: 16px 16px 20px;
+  text-align: center;
+  color: var(--tx-80);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+}
+.k-w3 .k3-aempty b {
+  color: var(--tx-98);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+/* 가운데: 보기 */
+.k-w3 .k3-center {
+  position: relative;
+  overflow: hidden;
+}
+.k-w3 .k3-center.is-drop::after {
+  content: attr(data-drop);
+  position: absolute;
+  inset: 8px;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-l);
+  background: #10131cd9;
+  box-shadow: inset 0 0 0 1.5px var(--line-18);
+  color: var(--tx-f0);
+  font-weight: 600;
+}
+.k-w3 .k3-meta {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 3;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  pointer-events: none;
+  font-size: var(--fs-sm);
+  color: var(--tx-98);
+}
+.k-w3 .k3-meta > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.k-w3 .k3-meta b {
+  color: var(--tx-f0);
+  font-weight: 550;
+}
+.k-w3 .k3-mut {
+  color: var(--tx-56);
+}
+.k-w3 .k3-vp {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  cursor: grab;
+  touch-action: none;
+}
+.k-w3 .k3-vp:active {
+  cursor: grabbing;
+}
+.k-w3 .k3-vp[data-pan] {
+  cursor: move;
+}
+.k-w3 .k3-frame {
+  position: absolute;
+  left: 50%;
+  top: 50px;
+  width: max(160px, min(100cqw - 40px, 100cqh - 130px));
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 6px;
+  /* 투명 배경은 바둑판 무늬로 보임 */
+  background: repeating-conic-gradient(var(--ink-2a) 0 25%, var(--ink-25) 0 50%) 0 0 / 16px 16px;
+  box-shadow: 0 0 0 1px #ffffff1a, 0 24px 60px -10px #000000b0;
+  overflow: hidden;
+}
+.k-w3 .k3-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px dashed #ffffff40;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.k-w3 .k3-frame canvas {
+  display: block;
+}
+.k-w3 .k3-lb {
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  z-index: 2;
+  font-size: var(--fs-xs);
+  color: var(--tx-80);
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+.k-w3 .k3-empty {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: var(--ink-14);
+  color: var(--tx-98);
+  cursor: default;
+}
+.k-w3 .k3-empty b {
+  color: var(--tx-f0);
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+.k-w3 .k3-empty p {
+  max-width: 290px;
+  color: var(--tx-80);
+  font-size: var(--fs-sm);
+  line-height: 18px;
+}
+.k-w3 .k3-empty .k-btn {
+  margin-top: 6px;
+}
+.k-w3 .k3-eglyph {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 14px;
+  background: var(--ink-1f);
+  box-shadow: inset 0 0 0 1px var(--line-12), inset 0 1px 0 #ffffff0a;
+  color: var(--tx-98);
+}
+.k-w3 .k3-eglyph .k-ic {
+  width: 22px;
+  height: 22px;
+}
+.k-w3 .k3-vtool {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: #1c1c1cd1;
+  box-shadow: inset 0 0 0 1px var(--line-12), 0 8px 24px #00000073;
+  backdrop-filter: blur(6px);
+  cursor: default;
+}
+.k-w3 .k3-vtool .t {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--tx-98);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.k-w3 .k3-vtool button.t:hover:not(:disabled) {
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  color: var(--tx-f0);
+}
+.k-w3 .k3-vtool button.t:disabled {
+  color: var(--tx-56);
+  cursor: default;
+}
+.k-w3 .k3-vtool .k-psep {
+  width: 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: var(--line-12);
+}
+.k-w3 .k3-toast {
+  position: absolute;
+  right: 16px;
+  bottom: 18px;
+  z-index: 5;
+  padding: 0 12px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--r-l);
+  background: #1c1c1c;
+  box-shadow: inset 0 0 0 1px var(--line-12), 0 8px 24px -8px #0009;
+  font-size: var(--fs-xs);
+}
+
+/* 오른쪽: 속성 */
+.k-w3 .k3-tn {
+  margin-left: 5px;
+  color: var(--tx-80);
+  font-size: var(--fs-2xs);
+}
+.k-w3 .k3-body {
+  gap: 0;
+  padding: 0 0 8px;
+}
+.k-w3 .k3-sec {
+  padding: 2px 12px 6px;
+  box-shadow: inset 0 1px 0 var(--line-05);
+}
+.k-w3 .k3-sec:first-child {
+  box-shadow: none;
+}
+.k-w3 .k3-sec h5 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.k-w3 .k3-sec h5 > button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+.k-w3 .k3-sec h5 .k-ic {
+  color: var(--tx-98);
+}
+.k-w3 .k3-secb {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 6px;
+}
+.k-w3 .k3-row3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.k-w3 .k3-row2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.k-w3 .k3-num {
+  display: flex;
+  align-items: center;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-m);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  font-size: 11px;
+  color: var(--tx-80);
+}
+.k-w3 .k3-num:focus-within {
+  box-shadow: inset 0 0 0 1px var(--line-18);
+}
+.k-w3 .k3-num input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  text-align: right;
+  font-size: 12px;
+  color: var(--tx-f0);
+  -moz-appearance: textfield;
+}
+.k-w3 .k3-num input::-webkit-inner-spin-button {
+  display: none;
+}
+.k-w3 .k3-num i {
+  margin-left: 2px;
+  font-style: normal;
+  color: var(--tx-56);
+}
+.k-w3 .k3-num.is-warn input {
+  color: var(--warn);
+}
+.k-w3 .k3-num.is-err input {
+  color: var(--err);
+}
+.k-w3 .k3-seg {
+  display: flex;
+  padding: 2px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+}
+.k-w3 .k3-seg.is-wrap {
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.k-w3 .k3-seg.is-wrap > button {
+  flex: 1 1 auto;
+  padding: 0 8px;
+}
+.k-w3 .k3-seg > button {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  color: var(--tx-80);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.k-w3 .k3-seg > button:hover {
+  color: var(--tx-f0);
+}
+.k-w3 .k3-seg > button.is-on {
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  box-shadow: inset 0 1px 0 #ffffff14;
+  color: var(--tx-f0);
+}
+.k-w3 .k3-seg > button.is-bad {
+  color: var(--err);
+}
+.k-w3 .k3-sw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 0 4px;
+}
+.k-w3 .k3-sw button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #ffffff26;
+}
+.k-w3 .k3-sw button.is-on {
+  box-shadow: 0 0 0 2px var(--ink-1f), 0 0 0 3.5px #f0f0f0b0, inset 0 0 0 1px #00000030;
+}
+.k-w3 .k3-sw .is-none {
+  background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 8px 8px;
+}
+/* 원본 색: 대각선 하나로 「바꾸지 않음」 */
+.k-w3 .k3-sw .is-orig {
+  background: linear-gradient(135deg, transparent 46%, #f0f0f0a0 46% 54%, transparent 54%), #2a2a2a;
+}
+/* 직접 고르기: 무지개 원 위에 투명한 색 입력 */
+.k-w3 .k3-tintpick {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: conic-gradient(#ff5a5a, #ffd25a, #6be37a, #5ad2ff, #8a6bff, #ff6bd2, #ff5a5a);
+  box-shadow: inset 0 0 0 1px #ffffff26;
+  cursor: pointer;
+}
+.k-w3 .k3-tintpick.is-on {
+  box-shadow: 0 0 0 2px var(--ink-1f), 0 0 0 3.5px #f0f0f0b0;
+}
+.k-w3 .k3-tintpick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.k-w3 .k3-hint {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--tx-56);
+}
+.k-w3 .k3-hint b {
+  color: var(--tx-98);
+  font-weight: 500;
+}
+.k-w3 .k3-checks {
+  display: grid;
+  gap: 0;
+}
+.k-w3 .k3-ck {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--r-m);
+  font-size: var(--fs-sm);
+}
+.k-w3 .k3-ck em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--tx-80);
+}
+.k-w3 .k3-ck em.is-warn {
+  color: var(--warn);
+}
+.k-w3 .k3-ck em.is-err {
+  color: var(--err);
+}
+.k-w3 .k3-checks .k-note {
+  padding: 4px 8px 0;
+  line-height: 15px;
+}
+.k-w3 .k-sum {
+  margin: 0 12px 6px;
+}
+.k-w3 .k3-playrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--tx-98);
+}
+.k-w3 .k3-range {
+  width: 100%;
+  accent-color: #c8c8c8;
+}
+.k-w3 .k3-progress {
+  position: relative;
+  height: 20px;
+  border-radius: var(--r-m);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  overflow: hidden;
+}
+.k-w3 .k3-progress div {
+  height: 100%;
+  background: #ffffff1f;
+  transition: width var(--ease);
+}
+.k-w3 .k3-progress span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-2xs);
+}
+.k-w3 .k3-secb .k-btn.is-block {
+  justify-content: center;
+}
+.k-w3 .k-rfoot .k3-mut {
+  color: var(--tx-56);
+  margin-left: 4px;
+}
+
+/* AI 탭 */
+.k-w3 .k3-ai {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 12px 0;
+  min-height: 100%;
+}
+.k-w3 .k3-ai-head {
+  display: grid;
+  gap: 8px;
+}
+.k-w3 .k3-ai-state {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--tx-98);
+  font-size: var(--fs-xs);
+}
+.k-w3 .k3-ailog {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.k-w3 .k3-aioff {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  font-size: var(--fs-xs);
+  color: var(--tx-98);
+  line-height: 16px;
+}
+.k-w3 .k3-aioff b {
+  color: var(--tx-f0);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.k-w3 .k3-aioff code {
+  padding: 3px 8px;
+  border-radius: var(--r-s);
+  background: var(--ink-0f);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  font: 500 11.5px var(--mono);
+  color: var(--tx-f0);
+}
+.k-w3 .k3-msg {
+  padding: 8px 10px;
+  border-radius: var(--r-l);
+  background: var(--ink-14);
+  box-shadow: inset 0 0 0 1px var(--line-08);
+  font-size: var(--fs-xs);
+  line-height: 16px;
+}
+.k-w3 .k3-msg.is-me {
+  background: var(--ink-25);
+}
+.k-w3 .k3-msg.is-err {
+  color: var(--err);
+  background: var(--err-bg);
+}
+.k-w3 .k3-msg ul {
+  margin: 4px 0 0;
+  padding-left: 14px;
+  list-style: disc;
+  color: var(--tx-98);
+}
+.k-w3 .k3-compose {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.k-w3 .k3-compose textarea {
+  resize: none;
+  height: auto;
+}
+
+/* 보기 기즈모: 오른쪽 위. 빨강 X, 초록 Y, 파랑 Z 관례를 킬른 어두운 결로 눌렀다 */
+.k-w3 .k3-gz {
+  --gz-x: #d4675f;
+  --gz-y: #7fb26f;
+  --gz-z: #5f93cf;
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  width: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+.k-w3 .k3-gzv {
+  width: 92px;
+  height: 92px;
+  cursor: grab;
+  touch-action: none;
+  overflow: visible;
+}
+.k-w3 .k3-gzv:active {
+  cursor: grabbing;
+}
+.k-w3 .k3-gzbg {
+  fill: var(--tx-f0);
+  opacity: 0;
+  transition: opacity var(--ease);
+}
+.k-w3 .k3-gzv:hover .k3-gzbg,
+.k-w3 .k3-gzv:focus-within .k3-gzbg {
+  opacity: 0.09;
+}
+.k-w3 .k3-gze.is-x { --c: var(--gz-x); }
+.k-w3 .k3-gze.is-y { --c: var(--gz-y); }
+.k-w3 .k3-gze.is-z { --c: var(--gz-z); }
+.k-w3 .k3-gze line {
+  stroke: var(--c);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.k-w3 .k3-gze .hit {
+  fill: transparent;
+}
+.k-w3 .k3-gze .dot {
+  fill: var(--c);
+  transition: filter var(--ease);
+}
+.k-w3 .k3-gze.is-neg .dot {
+  fill: color-mix(in srgb, var(--c) 30%, var(--ink-1f));
+  stroke: var(--c);
+  stroke-width: 1.2;
+}
+.k-w3 .k3-gze text {
+  fill: var(--ink-14);
+  font: 700 10px var(--sans);
+  pointer-events: none;
+}
+.k-w3 .k3-gze [data-end] {
+  cursor: pointer;
+  outline: none;
+}
+.k-w3 .k3-gze [data-end]:hover .dot,
+.k-w3 .k3-gze [data-end]:focus-visible .dot {
+  filter: brightness(1.25);
+  stroke: var(--tx-f0);
+  stroke-width: 1.4;
+}
+.k-w3 .k3-gzt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: #1c1c1cd1;
+  box-shadow: inset 0 0 0 1px var(--line-12), 0 8px 24px #00000073;
+  backdrop-filter: blur(6px);
+}
+.k-w3 .k3-gzb {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--tx-98);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.k-w3 .k3-gzb[data-testid='gizmo-pan'] {
+  cursor: move;
+}
+.k-w3 .k3-gzb:hover,
+.k-w3 .k3-gzb.is-on {
+  background: linear-gradient(var(--ink-3a), var(--ink-2f));
+  color: var(--tx-f0);
+}
+
+/* 썸네일 촬영용(?thumb=): 틀과 안내 없이 모델만 */
+.k-w3 .k3-vp.is-bare {
+  cursor: default;
+}
+.k-w3 .k3-vp.is-bare .k3-frame {
+  left: 0;
+  top: 0;
+  width: 100%;
+  transform: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.k-w3 .k3-vp.is-bare .k3-frame::after {
+  display: none;
+}
+html.thumb body,
+html.thumb .pinch-app {
+  background: transparent;
+}
+
+/* AI 탭: 새 아이콘 미리보기 */
+.k-w3 .k3-aiimg {
+  display: block;
+  width: 128px;
+  height: 128px;
+  margin: 6px 0;
+  object-fit: contain;
+  border-radius: var(--r-m);
+  background: var(--ink-14);
+}

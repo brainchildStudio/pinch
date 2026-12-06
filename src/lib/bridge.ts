@@ -1,5 +1,5 @@
 // 로컬 브리지(server/)를 부르는 쪽. 브리지가 꺼져 있으면 있는 그대로 알린다. 가짜 응답은 만들지 않는다.
-import type { Asset } from "./assets.ts";
+import { t } from "../i18n";
 import type { SceneState } from "./scene.ts";
 
 export const BRIDGE = "http://127.0.0.1:8787";
@@ -19,7 +19,7 @@ export async function health(): Promise<Health | null> {
 async function post(path: string, body: unknown): Promise<string> {
   const res = await fetch(`${BRIDGE}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const json = (await res.json()) as { id?: string; error?: string };
-  if (!res.ok || !json.id) throw new Error(json.error ?? `브리지 응답 ${res.status}`);
+  if (!res.ok || !json.id) throw new Error(json.error ?? t('b3.bridgeResp', { n: res.status }));
   return json.id;
 }
 
@@ -34,13 +34,13 @@ export async function waitJob(id: string, onStage: (s: string) => void): Promise
   }
 }
 
-export const startScene = (agent: AgentId, state: SceneState, assets: Asset[], prompt: string) =>
-  post("/api/scene", { agent, state, assets: assets.map((a) => ({ id: a.id, name: a.name })), prompt });
+export const startScene = (agent: AgentId, state: SceneState, assets: { id: string; name: string }[], prompt: string) =>
+  post("/api/scene", { agent, state, assets, prompt });
 
 export const startIcon = (agent: AgentId, prompt: string, existingIds: string[]) => post("/api/icon", { agent, prompt, existingIds });
 
 /** AI 로 만든 아이콘 하나를 지운다(파일과 목록 항목). 생성물만 지워진다. */
 export async function deleteGenerated(id: string): Promise<void> {
   const res = await fetch(`${BRIDGE}/api/generated/${encodeURIComponent(id)}`, { method: "DELETE" });
-  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? `브리지 응답 ${res.status}`);
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? t('b3.bridgeResp', { n: res.status }));
 }
