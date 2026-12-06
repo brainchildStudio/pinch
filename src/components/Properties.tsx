@@ -1,8 +1,12 @@
 import type { Asset } from "../lib/assets.ts";
+import { DEFAULT_FACE_ID, FACES, type FaceId } from "../lib/face.ts";
 import { BACKGROUND_SWATCHES, HEX6 } from "../lib/palette.ts";
 import { CHAR_FINISHES, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, matchPreset, wrapDegrees, type ExportSize, type PresetId, type SceneState } from "../lib/scene.ts";
 import { NumField, Section, Seg } from "./ui.tsx";
 import type { AnimState, ClipInfo } from "./Viewport.tsx";
+
+/** 주색 견본. 하네스 클레이 토큰 계열 */
+const TINT_SWATCHES = ["#e2677f", "#e9863a", "#e9c46a", "#62b58b", "#2b6cff", "#a06cd5"];
 
 export type BatchProps = {
   /** 대상 자산 수 (왼쪽 목록에서 고른 수, 없으면 현재 자산 1) */
@@ -25,12 +29,14 @@ type Props = {
   onExport: () => void;
   busy: boolean;
   clips: ClipInfo[];
+  /** 이 파일에서 고를 수 있는 표정. 없으면 빈 배열 */
+  faces: FaceId[];
   anim: AnimState;
   onAnim: (patch: Partial<AnimState>) => void;
   batch: BatchProps;
 };
 
-export default function Properties({ state, asset, onChange, size, onSize, withBackground, onWithBackground, fileName, onExport, busy, clips, anim, onAnim, batch }: Props) {
+export default function Properties({ state, asset, onChange, size, onSize, withBackground, onWithBackground, fileName, onExport, busy, clips, faces, anim, onAnim, batch }: Props) {
   const r = state.rotation;
   const setRot = (k: "x" | "y" | "z", v: number) => onChange({ rotation: { ...r, [k]: Math.round(wrapDegrees(v)) } });
   const bg = state.background;
@@ -84,6 +90,27 @@ export default function Properties({ state, asset, onChange, size, onSize, withB
           />
         </div>
       </Section>
+
+      <Section title="색">
+        <div className="swatches" role="group" aria-label="주색">
+          <button className="swatch orig" aria-label="파일 색 그대로" title="원본" aria-pressed={!state.tint} onClick={() => onChange({ tint: "" })} data-testid="tint-orig" />
+          {TINT_SWATCHES.map((c) => (
+            <button key={c} className="swatch" style={{ background: c }} aria-label={`주색 ${c}`} title={c} aria-pressed={state.tint === c} onClick={() => onChange({ tint: c })} />
+          ))}
+          <label className="swatch pick" title="직접 고르기" aria-pressed={!!state.tint && !TINT_SWATCHES.includes(state.tint)}>
+            <input type="color" aria-label="주색 직접 고르기" value={state.tint || "#888888"} onChange={(e) => onChange({ tint: e.target.value.toLowerCase() })} data-testid="tint-pick" />
+          </label>
+        </div>
+        <p className="hint">주색 계열만 바뀜. 흰색, 회색, 얼굴 부품은 그대로</p>
+      </Section>
+
+      {isCharacter && faces.length > 1 && (
+        <Section title="표정">
+          <div className="wrap-seg">
+            <Seg items={FACES.filter((f) => faces.includes(f.id)).map((f) => ({ id: f.id, label: f.label }))} value={faces.includes(state.face as FaceId) ? (state.face as FaceId) : DEFAULT_FACE_ID} onChange={(id) => onChange({ face: id })} />
+          </div>
+        </Section>
+      )}
 
       <Section title="조명">
         <Seg items={LIGHTS} value={state.light} onChange={(id) => onChange({ light: id })} />

@@ -4,6 +4,8 @@ import { loadAssets, type Asset } from "./lib/assets.ts";
 import { zipSync } from "fflate";
 import { DEFAULT_STATE, PRESETS, exportFileName, type ExportSize, type PresetId, type Rotation, type SceneState } from "./lib/scene.ts";
 import { canRedo, canUndo, endGroup, groupKeyOf, initHistory, pushHistory, redo, undo } from "./lib/history.ts";
+import { ViewGizmo } from "./components/ViewGizmo.tsx";
+import type { FaceId } from "./lib/face.ts";
 import AiPanel from "./components/AiPanel.tsx";
 import LeftPanel from "./components/LeftPanel.tsx";
 import Properties from "./components/Properties.tsx";
@@ -27,6 +29,8 @@ export default function App() {
   const [hist, setHist] = useState(() => initHistory<SceneState>({ ...DEFAULT_STATE, ...readHash(), ...(thumbId ? { assetId: thumbId } : {}) }));
   const state = hist.present;
   const [clips, setClips] = useState<ClipInfo[]>([]);
+  const [faces, setFaces] = useState<FaceId[]>([]);
+  const [tween, setTween] = useState<Rotation | null>(null);
   const [anim, setAnim] = useState<AnimState>({ clip: null, time: 0, playing: false });
   const [checked, setChecked] = useState<string[]>([]);
   const [angles, setAngles] = useState<PresetId[]>(["front"]);
@@ -85,12 +89,13 @@ export default function App() {
   // 자산이 바뀌면 애니메이션은 처음으로. 클립 목록은 모델을 불러온 뒤 뷰포트가 알려 준다.
   useEffect(() => {
     setClips([]);
+    setFaces([]);
     setAnim({ clip: null, time: 0, playing: false });
   }, [state.assetId]);
   const onAnimTime = useCallback((t: number) => setAnim((a) => (a.playing ? { ...a, time: t } : a)), []);
   const onAnim = useCallback((patch: Partial<AnimState>) => setAnim((a) => ({ ...a, ...patch })), []);
 
-  const viewState = override ? { ...state, ...override } : state;
+  const viewState = override ? { ...state, ...override } : tween ? { ...state, rotation: tween } : state;
   const asset = assets.find((a) => a.id === state.assetId);
   const viewAsset = assets.find((a) => a.id === viewState.assetId);
   const url = viewAsset ? (viewAsset.files[state.finish] ?? viewAsset.files.clay) : undefined;
@@ -229,15 +234,16 @@ export default function App() {
         </button>
       </header>
       <div className="main">
-        <LeftPanel assets={assets} current={state.assetId} onSelect={(id) => onChange({ assetId: id })}
+        <LeftPanel assets={assets} current={state.assetId} onSelect={(id) => onChange({ assetId: id, tint: "" })}
           onDeleted={(id) => {
             setAssets((l) => l.filter((a) => a.id !== id));
             setChecked((c) => c.filter((x) => x !== id));
             if (state.assetId === id) onChange({ assetId: "boomchi" });
           }}
           checked={checked} onChecked={setChecked} />
-        <div style={{ position: "relative", minWidth: 0, minHeight: 0, display: "grid" }}>
-          <Viewport state={viewState} url={url} handleRef={handleRef} loadedRef={loadedRef} onChange={onChange} guide={guide} finish={charFinish} anim={override ? { clip: null, time: 0, playing: false } : anim} onClips={setClips} onAnimTime={onAnimTime} />
+        <div className="vp-wrap" style={{ position: "relative", minWidth: 0, minHeight: 0, display: "grid" }}>
+          <Viewport state={viewState} url={url} handleRef={handleRef} loadedRef={loadedRef} onChange={onChange} guide={guide} finish={charFinish} anim={override ? { clip: null, time: 0, playing: false } : anim} onClips={setClips} onFaces={setFaces} onAnimTime={onAnimTime} />
+          {asset && !override && <ViewGizmo state={state} onChange={onChange} onPreview={setTween} />}
           <div className="hud">
             <button onClick={() => onChange({ distance: Math.max(2.5, state.distance - 0.5) })} aria-label="확대">
               +
@@ -265,7 +271,7 @@ export default function App() {
           </div>
           {tab === "props" ? (
             <div className="scroll">
-              <Properties state={state} asset={asset} onChange={onChange} size={size} onSize={setSize} withBackground={withBg} onWithBackground={setWithBg} clips={clips} anim={anim} onAnim={onAnim} batch={{ targets: checked.length || 1, angles, onAngles: setAngles, progress, onRun: () => void runBatch(size) }} fileName={fileName} onExport={() => void doExport(size, fileName, withBg)} busy={busy} />
+              <Properties state={state} asset={asset} onChange={onChange} size={size} onSize={setSize} withBackground={withBg} onWithBackground={setWithBg} clips={clips} faces={faces} anim={anim} onAnim={onAnim} batch={{ targets: checked.length || 1, angles, onAngles: setAngles, progress, onRun: () => void runBatch(size) }} fileName={fileName} onExport={() => void doExport(size, fileName, withBg)} busy={busy} />
             </div>
           ) : (
             <AiPanel state={state} assets={assets} onApply={onApply} onIconCreated={(a) => {

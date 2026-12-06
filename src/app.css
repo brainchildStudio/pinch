@@ -106,3 +106,31 @@ html.thumb body { background: transparent; }
 .progress > span { position: relative; display: block; text-align: center; line-height: 20px; font-size: var(--text-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .wrap-seg .seg button { flex: 1 0 auto; }
 .btn[data-testid="anim-play"] { width: 56px; justify-content: center; }
+
+/* 보기 기즈모: 오른쪽 위 축 원, 아래에 돋보기·손. 화면 위 겹침이라 내보내기 PNG 에는 안 찍힘 */
+.gz { --gz-x: #d4675f; --gz-y: #5fa14d; --gz-z: #4f86c6; position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; user-select: none; }
+.gz-disc { width: 92px; height: 92px; cursor: grab; touch-action: none; overflow: visible; }
+.gz-disc:active { cursor: grabbing; }
+.gz-bg { fill: var(--text-default); opacity: 0; transition: opacity var(--duration-1); }
+.gz-disc:hover .gz-bg, .gz-disc:focus-within .gz-bg { opacity: 0.06; }
+.gz-end.is-x { --c: var(--gz-x); }
+.gz-end.is-y { --c: var(--gz-y); }
+.gz-end.is-z { --c: var(--gz-z); }
+.gz-end line { stroke: var(--c); stroke-width: 2; stroke-linecap: round; }
+.gz-end .hit { fill: transparent; }
+.gz-end .dot { fill: var(--c); }
+.gz-end.is-neg .dot { fill: color-mix(in srgb, var(--c) 30%, var(--surface-raised)); stroke: var(--c); stroke-width: 1.2; }
+.gz-end text { fill: #fff; font: 700 10px var(--font-body); pointer-events: none; }
+.gz-end [data-end] { cursor: pointer; outline: none; }
+.gz-end [data-end]:hover .dot, .gz-end [data-end]:focus-visible .dot { filter: brightness(1.15); stroke: var(--text-default); stroke-width: 1.4; }
+.gz-tools { display: flex; gap: 4px; padding: 3px; border-radius: var(--radius-4); background: var(--surface-raised); border: 1px solid var(--line-default); }
+.gz-btn { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: var(--radius-3); background: none; color: var(--text-muted); cursor: ns-resize; touch-action: none; }
+.gz-btn[data-testid="gizmo-pan"] { cursor: move; }
+.gz-btn:hover, .gz-btn.is-on { background: var(--surface-canvas); color: var(--text-default); }
+
+/* 색, 표정 */
+.swatch.orig { background: linear-gradient(135deg, var(--surface-raised) 48%, var(--status-negative) 48% 54%, var(--surface-raised) 54%); }
+.swatch.pick { overflow: hidden; position: relative; }
+.swatch.pick input { position: absolute; inset: -4px; width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; opacity: 0.01; }
+.swatch.pick { background: conic-gradient(#e2677f, #e9c46a, #62b58b, #2b6cff, #a06cd5, #e2677f); }
+.hint { margin: 0; color: var(--text-subtle); font-size: var(--text-xs); }

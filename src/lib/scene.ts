@@ -19,6 +19,10 @@ export type SceneState = {
   charFinish: CharFinish;
   /** 화면 이동(월드 단위). 0,0 이 원위치 */
   pan: Pan;
+  /** 주색 바꾸기. 빈 문자열이면 파일 색 그대로 */
+  tint: string;
+  /** 마스코트 표정(face.ts 의 FACES id). 표정 부품이 없는 파일에는 쓰이지 않음 */
+  face: string;
 };
 
 export const LIMITS = {
@@ -64,6 +68,8 @@ export const DEFAULT_STATE: SceneState = {
   finish: "clay",
   charFinish: "original",
   pan: { x: 0, y: 0 },
+  tint: "",
+  face: "smile",
 };
 
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));

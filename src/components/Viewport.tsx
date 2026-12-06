@@ -1,9 +1,12 @@
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from "@react-three/drei";
-import { AnimationMixer, Box3, Color, MathUtils, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Vector2, Vector3, type AnimationAction, type Material } from "three";
+import { AnimationMixer, Box3, Color, MathUtils, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, SRGBColorSpace, Vector2, Vector3, type AnimationAction, type Material } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { LIMITS, clamp, wrapDegrees, type CharFinish, type LightId, type SceneState } from "../lib/scene.ts";
+import { availableFaces, faceVisibility, type FaceId } from "../lib/face.ts";
+import { dragPan, dragRotation } from "../lib/gizmo.ts";
+import { planTint, type TintMaterial } from "../lib/tint.ts";
+import { LIMITS, clamp, type CharFinish, type LightId, type SceneState } from "../lib/scene.ts";
 
 export type ViewportHandle = { exportPng(size: number, withBackground: boolean): Promise<Blob> };
 
@@ -18,31 +21,71 @@ const FINISH_PROPS = {
   glass: { roughness: 0.06, clearcoat: 0, transmission: 0.9 },
 } as const;
 
-function applyFinish(root: Object3D, finish: CharFinish) {
+/** 메시 겉넓이(월드 단위). 꼭짓점 수는 둥근 부품이 크게 잡혀서 넓이로 잰다 */
+function surfaceArea(mesh: Mesh, start = 0, count = Infinity): number {
+  const pos = mesh.geometry.attributes.position;
+  if (!pos) return 0;
+  mesh.updateWorldMatrix(true, false);
+  const idx = mesh.geometry.index;
+  const total = idx ? idx.count : pos.count;
+  const end = Math.min(total, start + count);
+  const a = new Vector3();
+  const b = new Vector3();
+  const c = new Vector3();
+  const at = (i: number, v: Vector3) => v.fromBufferAttribute(pos, idx ? idx.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+  let sum = 0;
+  for (let i = start; i + 2 < end; i += 3) {
+    at(i, a);
+    at(i + 1, b);
+    at(i + 2, c);
+    sum += b.sub(a).cross(c.sub(a)).length() / 2;
+  }
+  return sum;
+}
+
+/** 파일에 든 재질의 색, 겉넓이, 이름. 주색 고르기에 쓴다 */
+function originalMaterials(root: Object3D): TintMaterial[] {
+  const byId = new Map<string, TintMaterial>();
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const orig = (mesh.userData.origMaterial ??= mesh.material) as Material | Material[];
+    const list = Array.isArray(orig) ? orig : [orig];
+    list.forEach((m, i) => {
+      const c = (m as MeshStandardMaterial).color;
+      if (!c) return;
+      const area = Array.isArray(orig) ? mesh.geometry.groups.filter((g) => g.materialIndex === i).reduce((n, g) => n + surfaceArea(mesh, g.start, g.count), 0) : surfaceArea(mesh);
+      const prev = byId.get(m.uuid);
+      if (prev) prev.weight += area;
+      else byId.set(m.uuid, { key: m.uuid, hex: `#${c.getHexString(SRGBColorSpace)}`, weight: area, name: m.name || mesh.name });
+    });
+  });
+  return [...byId.values()];
+}
+
+/** 재질 결과 주색을 입힌다. 결이 original 이고 주색이 없으면 파일 재질 그대로 */
+function applyLook(root: Object3D, finish: CharFinish, tint: string) {
+  const plan = tint ? planTint(originalMaterials(root), tint) : new Map<string, string>();
   root.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh) return;
     mesh.userData.origMaterial ??= mesh.material;
     const orig = mesh.userData.origMaterial as Material | Material[];
-    if (finish === "original") {
+    if (finish === "original" && plan.size === 0) {
       mesh.material = orig;
       return;
     }
-    const f = FINISH_PROPS[finish];
     const convert = (m: Material) => {
       const src = m as MeshStandardMaterial;
-      return new MeshPhysicalMaterial({
-        color: src.color,
-        map: src.map,
-        vertexColors: src.vertexColors,
-        side: src.side,
-        roughness: f.roughness,
-        metalness: 0,
-        clearcoat: f.clearcoat,
-        transmission: f.transmission,
-        thickness: 0.4,
-        ior: 1.45,
-      });
+      let out: Material;
+      if (finish === "original") out = m.clone();
+      else {
+        const f = FINISH_PROPS[finish];
+        out = new MeshPhysicalMaterial({ color: src.color, map: src.map, vertexColors: src.vertexColors, side: src.side, roughness: f.roughness, metalness: 0, clearcoat: f.clearcoat, transmission: f.transmission, thickness: 0.4, ior: 1.45 });
+      }
+      const hex = plan.get(m.uuid);
+      if (hex) (out as MeshStandardMaterial).color = new Color().setStyle(hex, SRGBColorSpace);
+      return out;
     };
     mesh.material = Array.isArray(orig) ? orig.map(convert) : convert(orig);
   });
@@ -55,6 +98,8 @@ function useNormalized(url: string) {
   const gltf = useGLTF(url);
   return useMemo(() => {
     const root = clone(gltf.scene);
+    const names: string[] = [];
+    root.traverse((o) => names.push(o.name));
     const box = new Box3().setFromObject(root);
     const size = box.getSize(new Vector3());
     const center = box.getCenter(new Vector3());
@@ -63,7 +108,7 @@ function useNormalized(url: string) {
     root.position.sub(center.multiplyScalar(s));
     const wrap = new Object3D();
     wrap.add(root);
-    return { obj: wrap, clips: gltf.animations };
+    return { obj: wrap, clips: gltf.animations, names };
   }, [gltf]);
 }
 
@@ -74,11 +119,12 @@ type ModelProps = {
   anim: AnimState;
   onLoaded: (url: string) => void;
   onClips: (clips: ClipInfo[]) => void;
+  onFaces: (faces: FaceId[]) => void;
   onAnimTime: (t: number) => void;
 };
 
-function Model({ url, state, finish, anim, onLoaded, onClips, onAnimTime }: ModelProps) {
-  const { obj, clips } = useNormalized(url);
+function Model({ url, state, finish, anim, onLoaded, onClips, onFaces, onAnimTime }: ModelProps) {
+  const { obj, clips, names } = useNormalized(url);
   const mixer = useMemo(() => new AnimationMixer(obj), [obj]);
   const actionRef = useRef<{ name: string; action: AnimationAction } | null>(null);
   const animRef = useRef(anim);
@@ -91,8 +137,19 @@ function Model({ url, state, finish, anim, onLoaded, onClips, onAnimTime }: Mode
     onClips(clips.map((c) => ({ name: c.name, duration: c.duration })));
   }, [clips, onClips]);
   useEffect(() => {
-    applyFinish(obj, finish ?? "original");
-  }, [obj, finish]);
+    onFaces(availableFaces(names));
+  }, [names, onFaces]);
+  useEffect(() => {
+    applyLook(obj, finish ?? "original", state.tint);
+  }, [obj, finish, state.tint]);
+  // 표정 부품이 다 켜져 있으면 얼굴이 겹쳐 보인다. 고른 표정의 부품만 남긴다
+  useEffect(() => {
+    const vis = faceVisibility(names, state.face);
+    if (vis)
+      obj.traverse((o) => {
+        if (vis.has(o.name)) o.visible = vis.get(o.name)!;
+      });
+  }, [obj, names, state.face]);
   useEffect(() => () => void mixer.stopAllAction(), [mixer]);
 
   useFrame((_, dt) => {
@@ -204,13 +261,14 @@ type Props = {
   finish?: CharFinish | null;
   anim?: AnimState;
   onClips?: (clips: ClipInfo[]) => void;
+  onFaces?: (faces: FaceId[]) => void;
   onAnimTime?: (t: number) => void;
 };
 
 const NO_ANIM: AnimState = { clip: null, time: 0, playing: false };
 const noop = () => undefined;
 
-export default function Viewport({ state, url, handleRef, loadedRef, onChange, guide = true, interactive = true, finish = null, anim = NO_ANIM, onClips = noop, onAnimTime = noop }: Props) {
+export default function Viewport({ state, url, handleRef, loadedRef, onChange, guide = true, interactive = true, finish = null, anim = NO_ANIM, onClips = noop, onFaces = noop, onAnimTime = noop }: Props) {
   const stage = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -248,14 +306,10 @@ export default function Viewport({ state, url, handleRef, loadedRef, onChange, g
       drag = { x: e.clientX, y: e.clientY, pan: isPan };
       const s = stateRef.current;
       if (isPan) {
-        // 화면 한 픽셀이 월드에서 얼마인지: 세로 시야 기준
-        const perPx = (2 * s.distance * Math.tan(deg(s.fov) / 2)) / Math.max(el.clientHeight, 1);
-        const lim = LIMITS.pan;
-        onChange({ pan: { x: Math.round(clamp(s.pan.x + dx * perPx, lim.min, lim.max) * 1000) / 1000, y: Math.round(clamp(s.pan.y - dy * perPx, lim.min, lim.max) * 1000) / 1000 } });
+        onChange({ pan: dragPan(s, dx, dy, el.clientHeight) });
         return;
       }
-      const r = s.rotation;
-      onChange({ rotation: { ...r, y: Math.round(wrapDegrees(r.y + dx * 0.5)), x: Math.round(wrapDegrees(r.x + dy * 0.5)) } });
+      onChange({ rotation: dragRotation(s.rotation, dx, dy) });
     };
     const up = () => (drag = null);
     const menu = (e: Event) => e.preventDefault();
@@ -294,7 +348,7 @@ export default function Viewport({ state, url, handleRef, loadedRef, onChange, g
       <Canvas gl={{ alpha: true, antialias: true, preserveDrawingBuffer: true }} dpr={[1, 2]} onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}>
         <PerspectiveCamera makeDefault fov={state.fov} position={[0, 0, state.distance]} near={0.1} far={100} />
         <Lights id={state.light} />
-        <Suspense fallback={null}>{url && <Model key={url} url={url} state={state} finish={finish} anim={anim} onLoaded={onLoaded} onClips={onClips} onAnimTime={onAnimTime} />}</Suspense>
+        <Suspense fallback={null}>{url && <Model key={url} url={url} state={state} finish={finish} anim={anim} onLoaded={onLoaded} onClips={onClips} onFaces={onFaces} onAnimTime={onAnimTime} />}</Suspense>
         <Exporter handle={handleRef} state={state} loadedRef={loadedRef} />
       </Canvas>
     </div>
