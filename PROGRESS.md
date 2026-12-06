@@ -108,3 +108,11 @@
   - 이미지 넘기기: claude -p 에는 이미지 옵션이 없어 `--input-format stream-json` 에 base64 이미지 블록, 출력은 `--output-format stream-json --verbose` 의 result 줄. codex exec 는 `-i <파일>` 이고 프롬프트는 stdin(위치 인자를 주면 -i 가 삼킴).
 - 실측(`node e2e/puffy.ts`, 5199 + 브리지): 종·하트 x claude·codex. 결과 `docs/shots/1206-puffy/` (`compare.png` 회차별 비교, `*-ai.png` AI 탭, `result.json`).
 - 남은 흠: codex 는 검토에서 거의 항상 「고칠 점 없음」, 하네스 예와 거의 같은 그림. claude 는 고침이 규칙 위반(gradient 값 등)이면 버림. 고침이 늘 나아지진 않음(하트 2회차 하이라이트가 오히려 어색). 풍선 몸통 테두리에 잔주름 노이즈가 보일 때 있음. 검토 그림은 clay 결 기준.
+
+## 12-06 후보 고르기 · 형태 확인 · 보내기 전 요약 · 에이전트 전용 카메라
+- 후보 고르기: 새 아이콘은 후보 1~3안(기본 3). 에이전트가 안마다 정의를 따로 쓰고(`VARIANT_HINTS`), Blender 가 안마다 미리보기 시트와 클레이 glb 를 만듦. AI 탭에 나란히 보이고 「화면에서 보기」(임시 자산으로 뷰포트에 올림)와 「이 안으로 진행」을 고름. 고른 안만 자기 검토·빌드·추가(`POST /api/icon/pick`). 고르지 않은 안은 `public/models/generated/candidates/<id>/` 에 남고(gitignore) AI 탭 「보관한 후보」에서 다시 엶(`GET /api/candidates`). 후보 1이면 예전 한 번에 흐름.
+- 형태 확인: 뷰포트 도구줄 「형태만」(한 색 회색 클레이), 「와이어」, 「한 바퀴」(3.5초). 보기만 바꾸고 내보내기(PNG·glb)에는 안 섞임(`Exporter` 가 잠시 끔).
+- 보내기 전 요약: `src/lib/aiplan.ts`(순수 함수, 테스트 있음)가 후보 수·검토 최대 2번·에이전트 호출·Blender 렌더 수·예상 분을 계산, 확인 카드에서 「진행」「취소」. 진행 중엔 단계 표시와 장면 동작이 바꾸는 자리(각도·조명·배경 등) 강조(`data-ai-target`, `data-ai-flash`).
+- 에이전트 전용 카메라: 검토·미리보기 그림은 Blender 가 정면·3/4·옆 세 시점을 한 장 시트로 합침(`blender_export.py --views ... --sheet`). 사용자 편집 카메라는 안 건드림. 검토 회차는 `{n, sheet, issues, ok}`.
+- 확인: `pnpm test`, `pnpm build`, `BASE=http://localhost:5190 node e2e/aiflow.ts`(브리지 `BRIDGE_PORT=8790`, 화면 `VITE_BRIDGE_PORT=8790`). 캡처 `docs/shots/1206-ai-flow/`(01~15). 실제 생성 1건(claude, 작은 로켓, 후보 3, 검토 켬).
+- 남은 흠: `e2e/puffy.ts` 는 확인 카드·시트 파일명 이전 기준이라 낡음. codex 경로는 안 돌림. 예상 시간(`EST`)은 한 번 실측만으로 맞춤.
