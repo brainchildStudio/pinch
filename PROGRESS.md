@@ -69,3 +69,17 @@
   - 가져온 glb 는 저장·썸네일 없음. AI 동작에 shadow·tint·face 없음
   - `scripts/shots.ts` 는 옛 화면 기준이라 안 맞음
   - 상태 막대 오른쪽 「Pinch palette」는 킬른 「Default style」 자리를 채운 문구일 뿐 실제 스타일 선택은 없음
+
+## 12-06 가져온 3D 남기기 + Blender 폴더
+- 가져온 glb 보관: `src/lib/imports.ts`(IndexedDB `pinch-imports`, Blob 그대로). 가져올 때 정면 한 장을 160px PNG(dataURL)로 찍어 목록 아이콘으로(`shoot`, 뷰포트 override 로 정면을 잠깐 띄움). 이름 바꾸기(항목의 연필 또는 이름 더블클릭, Enter·Esc), 삭제(확인 한 번). 장면 저장(`pinch:doc`)이 가져온 자산을 가리켜도 목록 로딩(자산 + IndexedDB)이 끝난 뒤에 확인하므로 복원됨
+- Blender 폴더: 브리지가 지켜보는 폴더(기본 `~/Pinch/inbox`, 환경 변수 `PINCH_INBOX`, 없으면 만듦). `server/inbox.ts`: 폴더 훑기, 쓰이는 중인 파일(600ms 이내)·빈 파일·점 파일 제외, 읽기 경로는 폴더 안으로 가둠(`safeName`, `resolveInside`). `GET /api/inbox`(목록, 변환 중, 변환 오류), `GET /api/inbox/file?name=`
+- `.blend`: 브리지가 1초마다 훑어 새 것·바뀐 것을 `scripts/blend_to_glb.py`(Blender 헤드리스, 애니메이션·꼭짓점 색·재질·모디파이어 적용)로 `.converted/<이름>.glb` 에 내보냄. 반쯤 쓴 파일을 안 읽게 임시 이름으로 쓴 뒤 바꿈. 변환 실패는 같은 수정 시각에서 다시 시도하지 않음
+- 화면: 1.5초마다 폴링(SSE 대신 단순한 쪽). 같은 이름은 같은 자산(`inbox-<이름>`), 지금 보고 있으면 각도·카메라(장면 상태)는 두고 모델만 다시 불러옴. 첫 훑기는 조용히 목록에만, 이후 새로 온 파일은 선택까지(캐릭터 탭으로). 이미 반영한 수정 시각은 localStorage `pinch:inbox-seen`(지운 파일이 되살아나지 않음). 왼쪽 「Import other 3D」에 「Blender 폴더」 줄(경로, 연결 점, 폴더 경로 복사, 변환 중·실패 표시). 브리지가 꺼져 있으면 「Bridge off」 안내만
+- 같이 고침: 브리지가 `src/i18n` 디렉터리 import 때문에 안 켜지던 것(`../i18n` -> `../i18n/index.ts`, `index.ts` 의 `./en.ts`)
+- 확인: `pnpm test` 81개(새 11: 경로 가둠·훑기·변환 대상·id·변경 판정·이름 정리), `pnpm build` 통과, `node e2e/import.ts` 20개(가져오기 -> 새로 고침 뒤 남음·썸네일·복원 화면 동일, 이름, 삭제, inbox glb 반영, 덮어쓰기 때 각도 유지·모델 교체, `.blend` 변환·클립 유지, 폴더 밖 경로 404). 캡처 `docs/shots/1206-import/`
+- 쓰는 법: Blender 에서 File > Export > glTF 2.0(.glb) 로 `~/Pinch/inbox` 에 같은 이름으로 저장하면 화면이 바뀜. 또는 .blend 를 그 폴더에 저장하면 브리지가 변환
+- 남은 흠
+  - 지금 보는 자산이 갱신되면 썸네일은 옛 것 그대로(다른 자산을 볼 때 갱신분부터 새로 찍음)
+  - 이름을 바꾼 inbox 자산도 파일이 갱신되면 이름은 유지, 파일 이름이 바뀐 것은 새 자산으로 들어옴
+  - 가져온 자산은 `pnpm bridge` 가 없어도 남지만 inbox 반영은 브리지가 켜져 있어야 함. 일괄 내보내기 중에는 썸네일을 찍지 않음
+  - Blender 5.3 에서만 확인(꼭짓점 색 옵션 이름은 4.2 이상)
