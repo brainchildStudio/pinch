@@ -144,3 +144,7 @@
 - clay 결만 있음. gloss·glass 파일과 목록 칸은 뺐음(종처럼 결 칸 숨김). 결 파일은 추후.
 - `pnpm icons` 는 하네스 판으로 덮어쓰지 않게 `FORCE=1` 일 때만 돔. 썸네일 12장 다시 찍음.
 - 남은 흠: 집 뒷면 민벽, 지갑 덮개 조금 짧음, 송금 화살대 끝 작은 점, 돼지 동전 구멍이 정면에서 잘 안 보임.
+
+## 12-07 레포 옮김
+- 킬른처럼 watiya/clay-studio 를 조직 brainchildStudio 로 옮기고 이름을 pinch 로 바꿈(비공개). 원격 `git@github-personal:brainchildStudio/pinch.git`. 로컬 폴더 이름은 그대로.
+- 소개 페이지 `landing/` 은 Vercel 프로젝트 pinch-landing(루트 landing/), https://pinch.brainchild.studio .
