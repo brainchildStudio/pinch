@@ -231,7 +231,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .final .peek{width:150px;margin:36px auto -4px;cursor:pointer}
 .final .dot{display:none}
 footer{margin-top:40px;padding-top:24px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;font-size:13.5px;color:var(--ink3)}
-footer .logo{font-size:16px;color:var(--ink);margin-right:auto}
+footer .logo{font-size:16px;color:var(--ink)}
+footer .fline{margin-right:auto}
 footer .mk{width:24px;height:24px;border-radius:6px}
 footer a:hover{color:var(--ink)}
 footer .soc{display:flex;margin:-12px}
@@ -275,6 +276,7 @@ footer .sp{display:none}
   .shelf .tile{width:72px;height:72px}.shelf .tile img{width:44px}
   .final{padding:52px 22px 0}
   footer .logo{flex-basis:100%}
+  footer .fline{flex-basis:100%;margin:-4px 0 4px}
 }
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -800,6 +802,7 @@ header.nav .mk{width:34px;height:34px}
     </div>
     <footer>
       <a class="logo" href="#top"><i class="mk"></i>Pinch</a>
+      <span class="fline" data-t="f_line"></span>
       <span class="sp"></span>
       <span>Made by BrainChild</span>
       <a href="mailto:hello@brainchild.works">hello@brainchild.works</a>
@@ -814,6 +817,7 @@ header.nav .mk{width:34px;height:34px}
 const T={
 n1:["Playground","놀이터"],n2:["Crew","친구들"],n3:["Editor","편집기"],
 open:["Open Pinch","Pinch 열기"],
+f_line:["Soft 3D clay icons, made by AI and Blender","AI와 Blender로 빚는 말랑한 3D 아이콘"],
 chip:["Sentence <i>→</i> AI <i>→</i> Blender <i>→</i> clay icon <i>→</i> PNG","문장 <i>→</i> AI <i>→</i> Blender <i>→</i> 클레이 아이콘 <i>→</i> PNG"],
 h1:["AI talks to Blender.<br>Out pops <em>soft 3D.</em>","AI가 Blender로 빚는<br><em>말랑한 3D</em>"],
 sub:["Describe an icon in one sentence. Claude or Codex designs it, Blender on your computer builds it, and Pinch lets you turn, tint and save it as a transparent PNG.","만들 아이콘을 한 문장으로 설명. Claude나 Codex가 설계하고 내 컴퓨터의 Blender가 제작. Pinch에서 각도와 색을 맞춰 투명 PNG로 저장"],
