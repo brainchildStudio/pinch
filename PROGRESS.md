@@ -141,7 +141,7 @@
 
 ## 12-07 기본 아이콘 12종 Fable 판으로 교체
 - 종·선물과 같은 방식(부품 함수 + params + 회차 + 기준 그림 IoU + 핀치 화면 확인)으로 12종을 다시 빚어 `public/models/icons/<id>.glb` 를 바꿈. 작업 파일·회차 기록은 `.omc/samples/blender-hand/fable/`(올리지 않음).
-- clay 결만 있음. gloss·glass 파일과 목록 칸은 뺐음(종처럼 결 칸 숨김). 결 파일은 추후.
+- 12-07 gloss·glass 파일 24개 추가: Fable clay glb 의 재질만 앱 FINISH_PROPS 값(gloss 거칠기 .28 코트 .6, glass 거칠기 .06 투과 .9)으로 바꿔 Blender 로 내보냄. 결 칸 다시 보임.
 - `pnpm icons` 는 하네스 판으로 덮어쓰지 않게 `FORCE=1` 일 때만 돔. 썸네일 12장 다시 찍음.
 - 남은 흠: 집 뒷면 민벽, 지갑 덮개 조금 짧음, 송금 화살대 끝 작은 점, 돼지 동전 구멍이 정면에서 잘 안 보임.
 
