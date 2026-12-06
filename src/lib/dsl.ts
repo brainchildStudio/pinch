@@ -1,14 +1,20 @@
 // 새 아이콘 정의(하네스 tools/clay/dsl.ts 규칙)를 검사한다. 순수 함수. 규칙은 하네스 lint.ts 의 lintDefinition 과 같다.
-export const SHAPES = ["sphere", "capsule", "roundbox", "cylinder", "torus", "glyph"] as const;
+export const SHAPES = ["sphere", "capsule", "roundbox", "cylinder", "torus", "glyph", "puffy"] as const;
 export const ROLES = ["primary", "secondary", "neutral", "white"] as const;
 export const TONES = ["soft", "base", "deep"] as const;
 export const MOTIONS = ["bounce", "wiggle", "breathe", "pop"] as const;
 export const GLYPH_FONTS = ["Pretendard", "Apple SD Gothic Neo"] as const;
-const ARITY: Record<(typeof SHAPES)[number], number> = { sphere: 3, roundbox: 3, cylinder: 2, capsule: 2, torus: 2, glyph: 2 };
+const ARITY: Record<(typeof SHAPES)[number], number> = { sphere: 3, roundbox: 3, cylinder: 2, capsule: 2, torus: 2, glyph: 2, puffy: 2 };
 export const PART_LIMIT = { min: 2, max: 14 };
 
 const HEX = /#[0-9a-fA-F]{3,8}\b/;
 const ID = /^[a-z][a-z0-9-]{1,30}$/;
+
+/** 풍선 결 외곽선: 꼭짓점 수와 크기 한도 */
+export const PUFFY = { points: { min: 3, max: 40 }, depth: { min: 0.2, max: 1.2 } };
+
+export type IconStyle = "clay" | "puffy";
+export const STYLES: IconStyle[] = ["clay", "puffy"];
 
 export type IconDef = { id: string; name: string; motion: (typeof MOTIONS)[number]; parts: Record<string, unknown>[] };
 
@@ -48,10 +54,32 @@ export function validateIcon(def: unknown): string[] {
       if (typeof p.weight !== "number" || p.weight < 400 || p.weight > 900) out.push(`${at} 의 weight 는 400~900 이어야 해요`);
       if (typeof p.round !== "number" || p.round < 0 || p.round > 1) out.push(`${at} 의 round 는 0~1 이어야 해요`);
     }
+    if (p.shape === "puffy") {
+      const o = p.outline as unknown;
+      if (!Array.isArray(o) || o.length < PUFFY.points.min || o.length > PUFFY.points.max || o.some((q) => !Array.isArray(q) || q.length !== 2 || q.some((n) => typeof n !== "number")))
+        out.push(`${at} 의 outline 은 [x, z] 꼭짓점 ${PUFFY.points.min}~${PUFFY.points.max}개여야 해요`);
+      else if (selfCrosses(o as number[][])) out.push(`${at} 의 outline 이 스스로 교차해요. 한 번에 이어지는 닫힌 선으로 다시 그리세요`);
+      if (p.pleat !== undefined && (typeof p.pleat !== "number" || p.pleat < 0 || p.pleat > 1)) out.push(`${at} 의 pleat 는 0~1 이어야 해요`);
+      if (p.gradient !== undefined && !TONES.includes(p.gradient as never)) out.push(`${at} 의 gradient 는 soft, base, deep 중 하나여야 해요`);
+    }
   });
   const minParts = parts.every((p) => isObj(p) && p.shape === "glyph") ? 1 : PART_LIMIT.min;
   if (parts.length < minParts || parts.length > PART_LIMIT.max) out.push(`부품이 ${parts.length}개예요 (${minParts}~${PART_LIMIT.max}개)`);
   return out;
+}
+
+const cross = (a: number[], b: number[], c: number[]) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+
+/** 닫힌 외곽선의 변끼리 교차하는지(이웃한 변은 제외) */
+export function selfCrosses(o: number[][]): boolean {
+  const n = o.length;
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      if (j === i + 1 || (i === 0 && j === n - 1)) continue;
+      const [a, b, c, d] = [o[i], o[(i + 1) % n], o[j], o[(j + 1) % n]];
+      if (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) return true;
+    }
+  return false;
 }
 
 /** 이름에서 id 후보를 만든다. 영문이 없으면 icon */
@@ -79,6 +107,12 @@ function extentOf(p: Record<string, unknown>): number[] {
       return [s[0] * 2, s[0] * 2, s[1]];
     case "torus":
       return [(s[0] + s[1]) * 2, (s[0] + s[1]) * 2, s[1] * 2];
+    case "puffy": {
+      const o = (p.outline as number[][]) ?? [[0, 0]];
+      const xs = o.map((q) => q[0]);
+      const zs = o.map((q) => q[1]);
+      return [Math.max(...xs) - Math.min(...xs), s[0] * 2, Math.max(...zs) - Math.min(...zs)];
+    }
     default:
       return [s[0] * String(p.text ?? "a").length, s[1], s[0]];
   }
@@ -93,6 +127,12 @@ function boxesOf(parts: Record<string, unknown>[]): Box[] {
     const mirror = p.mirrorX === true;
     for (const sign of mirror ? [1, -1] : [1]) {
       const pos = (p.pos as number[]).slice();
+      if (p.shape === "puffy") {
+        // 외곽선은 pos 를 원점으로 그려지므로 상자 가운데는 외곽선 상자의 가운데
+        const o = p.outline as number[][];
+        pos[0] += (Math.max(...o.map((q) => q[0])) + Math.min(...o.map((q) => q[0]))) / 2;
+        pos[2] += (Math.max(...o.map((q) => q[1])) + Math.min(...o.map((q) => q[1]))) / 2;
+      }
       pos[0] *= sign;
       out.push({ min: pos.map((c, i) => c - e[i] / 2), max: pos.map((c, i) => c + e[i] / 2), rotated: rot, role: String(p.color), vol: e[0] * e[1] * e[2] });
     }
@@ -105,12 +145,16 @@ const touches = (a: Box, b: Box, gap: number) => [0, 1, 2].every((i) => overlapL
 const inter = (a: Box, b: Box) => [0, 1, 2].reduce((v, i) => v * Math.max(0, overlapLen(a, b, i)), 1);
 
 /** 검사를 통과한 정의의 모양 점검. 이유 목록, 비어 있으면 통과. 규칙 위반이 있는 정의는 validateIcon 이 먼저 거른다. */
-export function checkQuality(def: unknown): string[] {
+export function checkQuality(def: unknown, style: IconStyle = "clay"): string[] {
   if (!isObj(def) || !Array.isArray(def.parts)) return [];
   const parts = (def.parts as unknown[]).filter(isObj);
   const out: string[] = [];
   const glyphOnly = parts.length > 0 && parts.every((p) => p.shape === "glyph");
-  if (!glyphOnly && (parts.length < QUALITY.minParts || parts.length > QUALITY.maxParts)) out.push(`부품이 ${parts.length}개예요. ${QUALITY.minParts}~${QUALITY.maxParts}개로 맞추세요`);
+  const hasPuffy = parts.some((p) => p.shape === "puffy");
+  const minParts = hasPuffy ? 2 : QUALITY.minParts;
+  if (style === "puffy" && !hasPuffy) out.push("풍선 결인데 puffy 도형이 없어요. 몸통을 puffy 외곽선으로 그리세요");
+  if (style === "puffy" && parts.filter((p) => p.shape === "puffy").length > 3) out.push("puffy 도형이 너무 많아요. 몸통은 1~3개로");
+  if (!glyphOnly && (parts.length < minParts || parts.length > QUALITY.maxParts)) out.push(`부품이 ${parts.length}개예요. ${minParts}~${QUALITY.maxParts}개로 맞추세요`);
   const boxes = boxesOf(parts);
   if (!boxes.length) return out;
 

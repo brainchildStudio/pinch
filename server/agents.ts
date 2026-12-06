@@ -40,19 +40,53 @@ export async function isInstalled(cmd: string): Promise<boolean> {
   }
 }
 
-export async function askAgent(agent: AgentId, prompt: string, timeoutMs = 180_000): Promise<string> {
+/** claude -p 는 --image 옵션이 없어서 stream-json 입력으로 이미지(base64)를 붙인다. 결과 줄(type result)의 글을 돌려준다 */
+export function claudeImageInput(prompt: string, images: readonly string[]): string {
+  const content = [
+    ...images.map((f) => ({ type: "image", source: { type: "base64", media_type: "image/png", data: readFileSync(f).toString("base64") } })),
+    { type: "text", text: prompt },
+  ];
+  return JSON.stringify({ type: "user", message: { role: "user", content } }) + "\n";
+}
+
+export function claudeResultText(stdout: string): string {
+  for (const line of stdout.split("\n").reverse()) {
+    if (!line.startsWith("{")) continue;
+    try {
+      const j = JSON.parse(line) as { type?: string; result?: string; is_error?: boolean };
+      if (j.type === "result") {
+        if (j.is_error) throw new Error(String(j.result ?? "").slice(0, 300));
+        return String(j.result ?? "");
+      }
+    } catch (e) {
+      if (e instanceof SyntaxError) continue;
+      throw e;
+    }
+  }
+  return "";
+}
+
+/** images 가 있으면 그림 파일(PNG 경로)을 함께 보여 준다. claude 는 stream-json 입력, codex 는 -i */
+export async function askAgent(agent: AgentId, prompt: string, timeoutMs = 180_000, images: readonly string[] = []): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "clay-agent-"));
   try {
     if (agent === "claude") {
       // 도구, 스킬, 설정(훅 포함)을 모두 끄고 글만 받는다. 중첩 실행 표시는 지운다.
       const env = { ...process.env };
       for (const k of Object.keys(env)) if (k.startsWith("CLAUDE_CODE") || k === "CLAUDECODE") delete env[k];
-      const r = await run("claude", ["-p", "--output-format", "text", "--tools", "", "--no-session-persistence", "--disable-slash-commands", "--setting-sources", ""], { input: prompt, cwd: dir, timeoutMs, env });
+      const base = ["-p", "--tools", "", "--no-session-persistence", "--disable-slash-commands", "--setting-sources", ""];
+      if (images.length) {
+        const r = await run("claude", [...base, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"], { input: claudeImageInput(prompt, images), cwd: dir, timeoutMs, env });
+        const text = claudeResultText(r.stdout);
+        if (r.code !== 0 || !text.trim()) throw new Error(`claude 실패(코드 ${r.code}): ${(r.stderr || r.stdout).trim().slice(0, 300)}`);
+        return text;
+      }
+      const r = await run("claude", [...base, "--output-format", "text"], { input: prompt, cwd: dir, timeoutMs, env });
       if (r.code !== 0 || !r.stdout.trim()) throw new Error(`claude 실패(코드 ${r.code}): ${(r.stderr || r.stdout).trim().slice(0, 300)}`);
       return r.stdout;
     }
     const out = join(dir, "last.txt");
-    const r = await run("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", "--ephemeral", "-o", out, "-"], { input: prompt, cwd: dir, timeoutMs });
+    const r = await run("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", "--ephemeral", "-o", out, ...(images.length ? images.flatMap((f) => ["-i", f]) : ["-"])], { input: prompt, cwd: dir, timeoutMs });
     let text = "";
     try {
       text = readFileSync(out, "utf8");

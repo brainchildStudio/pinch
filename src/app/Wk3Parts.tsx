@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { describeAction, parseActions, type Action } from '../lib/actions.ts'
 import type { Asset } from '../lib/assets.ts'
-import { health, startIcon, startScene, waitJob, type AgentId, type Health } from '../lib/bridge.ts'
+import { health, startIcon, startScene, waitJob, type AgentId, type Health, type IconRound, type IconStyle } from '../lib/bridge.ts'
 import type { Check } from '../lib/checks.ts'
 import type { SceneState } from '../lib/scene.ts'
 import { Icon, type IconName } from './icons'
-import { Button, Dot, Seg } from './kit'
+import { Button, Dot, Seg, Switch } from './kit'
 
 /** 접을 수 있는 구역 */
 export function Sec({ title, icon, right, children, open: init = true }: { title: string; icon?: IconName; right?: ReactNode; children: ReactNode; open?: boolean }) {
@@ -65,7 +65,7 @@ export function CheckList({ checks, note }: { checks: Check<string>[]; note?: bo
   )
 }
 
-type Msg = { id: number; kind: 'me' | 'ai' | 'err'; text: string; list?: string[]; img?: string }
+type Msg = { id: number; kind: 'me' | 'ai' | 'err'; text: string; list?: string[]; img?: string; rounds?: IconRound[] }
 
 export interface AiPaneProps {
   state: SceneState
@@ -81,6 +81,8 @@ export interface AiPaneProps {
 export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCreated }: AiPaneProps) {
   const [agent, setAgent] = useState<AgentId>('claude')
   const [mode, setMode] = useState<'scene' | 'icon'>('scene')
+  const [style, setStyle] = useState<IconStyle>('clay')
+  const [review, setReview] = useState(true)
   const [text, setText] = useState('')
   const [log, setLog] = useState<Msg[]>([])
   const [stage, setStage] = useState<string | null>(null)
@@ -107,13 +109,13 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
         if (actions.length) onApply(actions)
         push({ kind: 'ai', text: actions.length ? t('w3.applied', { n: actions.length }) : t('w3.noAction'), list: [...actions.map(describeAction), ...errors.map((e) => t('w3.skipped', { why: e }))] })
       } else {
-        const id = await startIcon(agent, prompt, assets.map((a) => a.id))
+        const id = await startIcon(agent, prompt, assets.map((a) => a.id), { style, review })
         const job = await waitJob(id, setStage)
         if (job.status === 'error') throw new Error(job.error)
-        const { asset, colorNote, notes } = job.result as { asset: Omit<Asset, 'kind' | 'generated'>; colorNote?: string; notes?: string[] }
+        const { asset, colorNote, notes, rounds } = job.result as { asset: Omit<Asset, 'kind' | 'generated'>; colorNote?: string; notes?: string[]; rounds?: IconRound[] }
         const thumb = `${asset.thumb}?t=${Date.now()}`
         onIconCreated({ ...asset, kind: 'icon', generated: true, thumb })
-        push({ kind: 'ai', text: t('p.iconAdded', { name: asset.name }), img: thumb, list: [...(colorNote ? [t('p.colorNote', { why: colorNote })] : []), ...(notes ?? [])] })
+        push({ kind: 'ai', text: t('p.iconAdded', { name: asset.name }), img: thumb, rounds: rounds?.length ? rounds : undefined, list: [...(colorNote ? [t('p.colorNote', { why: colorNote })] : []), ...(notes ?? [])] })
       }
     } catch (e) {
       push({ kind: 'err', text: e instanceof Error ? e.message : String(e) })
@@ -146,6 +148,24 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
             { value: 'icon' as const, label: t('p.modeIcon') },
           ]}
         />
+        {mode === 'icon' && (
+          <>
+            <Seg
+              label={t('p.style')}
+              value={style}
+              onChange={setStyle}
+              options={[
+                { value: 'clay' as const, label: t('p.styleClay') },
+                { value: 'puffy' as const, label: t('p.stylePuffy') },
+              ]}
+            />
+            <label className="k3-review">
+              <Switch on={review} onChange={setReview} label={t('p.review')} />
+              <span>{t('p.review')}</span>
+              <em>{t('p.reviewHint')}</em>
+            </label>
+          </>
+        )}
         <span className="k3-ai-state">
           <Dot sev={h ? (agentOk ? 'ok' : 'warn') : undefined} />
           {h === undefined ? t('w3.checking') : off ? t('w3.offline') : agentOk ? t('w3.available') : t('w3.notFound', { name: agent === 'claude' ? 'Claude' : 'Codex' })}
@@ -168,6 +188,24 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
           <div key={m.id} className={`k3-msg is-${m.kind}`}>
             {m.text}
             {m.img && <img className="k3-aiimg" src={m.img} alt={t('p.iconPreview')} data-testid="ai-preview" />}
+            {m.rounds && (
+              <div className="k3-rounds" data-testid="ai-rounds">
+                {m.rounds.map((r, i) => (
+                  <figure key={r.n} className="k3-round">
+                    <figcaption>{r.n === 0 ? t('p.roundFirst') : t('p.roundFixed', { n: r.n })}</figcaption>
+                    <img src={r.front} alt={t('p.viewFront')} />
+                    <img src={r.three} alt={t('p.viewThree')} />
+                    <ul>
+                      {r.issues.map((x, k) => (
+                        <li key={k}>{x}</li>
+                      ))}
+                      {r.ok && <li>{t('p.roundOk')}</li>}
+                      {!r.ok && r.issues.length === 0 && i === m.rounds!.length - 1 && <li>{t('p.roundStop')}</li>}
+                    </ul>
+                  </figure>
+                ))}
+              </div>
+            )}
             {m.list && m.list.length > 0 && (
               <ul>
                 {m.list.map((l, i) => (

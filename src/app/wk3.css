@@ -952,3 +952,44 @@ html.thumb .pinch-app {
   object-fit: contain;
   display: block;
 }
+
+/* AI 탭: 결 고르기, 자기 검토 회차별 그림 */
+.k-w3 .k3-review {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: var(--fs-xs);
+}
+.k-w3 .k3-review em {
+  grid-column: 2;
+  font-style: normal;
+  color: var(--tx-98);
+}
+.k-w3 .k3-rounds {
+  display: grid;
+  gap: 10px;
+  margin: 6px 0;
+}
+.k-w3 .k3-round {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 6px;
+  align-content: start;
+}
+.k-w3 .k3-round figcaption {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+.k-w3 .k3-round img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: var(--r-m);
+  background: #fff;
+}
+.k-w3 .k3-round ul {
+  grid-column: 1 / -1;
+  margin: 0;
+}

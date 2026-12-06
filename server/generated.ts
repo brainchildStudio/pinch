@@ -1,5 +1,5 @@
 // AI 로 만든 아이콘(public/models/generated/)의 삭제. 생성물 목록(index.json)에 있는 id 만, 그 폴더 안 파일만 지운다.
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 
 const ID = /^[a-z][a-z0-9-]{1,30}$/;
@@ -28,6 +28,14 @@ export function removeGenerated(dir: string, id: unknown): string[] {
       removed.push(name);
     }
   }
+  // 자기 검토 때 찍은 그림(review/<id>-r<회차>-<방향>.png)도 지운다
+  const review = join(base, "review");
+  if (existsSync(review))
+    for (const f of readdirSync(review))
+      if (f.startsWith(`${id}-r`) && /^-r\d+-\w+\.png$/.test(f.slice(id.length))) {
+        rmSync(join(review, f));
+        removed.push(`review/${f}`);
+      }
   writeFileSync(join(base, "index.json"), JSON.stringify(list.filter((g) => g.id !== id), null, 2));
   return removed;
 }

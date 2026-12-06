@@ -1,13 +1,13 @@
 // 로컬 브리지. 화면(5173)이 부르면 claude -p / codex exec 를 띄우고, 새 아이콘은 Blender 헤드리스로 만든다.
 // 실행: pnpm bridge   (기본 포트 8787, 이 PC 안에서만 받는다)
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENTS, askAgent, isInstalled, run, type AgentId } from "./agents.ts";
-import { iconPrompt, scenePrompt, type AssetBrief } from "./prompts.ts";
+import { iconPrompt, reviewPrompt, scenePrompt, type AssetBrief } from "./prompts.ts";
 import { extractJson } from "../src/lib/actions.ts";
-import { checkQuality, validateIcon } from "../src/lib/dsl.ts";
+import { checkQuality, validateIcon, type IconStyle } from "../src/lib/dsl.ts";
 import { readGenerated, removeGenerated } from "./generated.ts";
 import type { SceneState } from "../src/lib/scene.ts";
 import { HQ_DIR, exclusive, renderHq } from "./hq.ts";
@@ -49,7 +49,26 @@ async function sceneJob(body: { agent: AgentId; state: SceneState; assets: Asset
   return { raw };
 }
 
-async function iconJob(body: { agent: AgentId; prompt: string; existingIds: string[] }, setStage: (s: string) => void) {
+/** 자기 검토 한도. 처음 그림 뒤 고침은 이만큼까지만 */
+const MAX_FIXES = 2;
+const reviewDir = join(genDir, "review");
+
+type Round = { n: number; front: string; three: string; issues: string[]; ok: boolean };
+
+/** 정의로 정면과 3/4 그림을 찍어 review 폴더에 둔다 */
+async function renderViews(def: Record<string, unknown>, id: string, n: number): Promise<{ front: string; three: string }> {
+  mkdirSync(reviewDir, { recursive: true });
+  const defPath = join(reviewDir, `${id}-r${n}.json`);
+  writeFileSync(defPath, JSON.stringify(def));
+  const r = await run(BLENDER, ["-b", "--python", join(root, "scripts/blender_export.py"), "--", "--harness", HARNESS, "--icon", defPath, "--out", reviewDir, "--name", `${id}-r${n}`, "--views", "front", "three", "--viewpx", "512"], { timeoutMs: 240_000 });
+  rmSync(defPath, { force: true });
+  if (r.code !== 0 || !r.stdout.includes("CLAYVIEW three")) throw new Error(`검토용 그림 실패: ${(r.stderr || r.stdout).trim().slice(-300)}`);
+  return { front: join(reviewDir, `${id}-r${n}-front.png`), three: join(reviewDir, `${id}-r${n}-three.png`) };
+}
+
+async function iconJob(body: { agent: AgentId; prompt: string; existingIds: string[]; style?: IconStyle; review?: boolean }, setStage: (s: string) => void) {
+  const style: IconStyle = body.style === "puffy" ? "puffy" : "clay";
+  const review = body.review !== false;
   setStage(`${body.agent} 가 아이콘 정의를 쓰는 중`);
   // 규칙 검사와 모양 점검. 걸리면 이유를 붙여 에이전트에게 한 번만 다시 시킨다.
   const judge = (raw: string): { def?: Record<string, unknown>; problems: string[] } => {
@@ -60,29 +79,64 @@ async function iconJob(body: { agent: AgentId; prompt: string; existingIds: stri
       return { problems: [`JSON 을 읽지 못했어요: ${e instanceof Error ? e.message : String(e)}`] };
     }
     const rules = validateIcon(def);
-    return { def, problems: rules.length ? rules : checkQuality(def) };
+    return { def, problems: rules.length ? rules : checkQuality(def, style) };
   };
-  let raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds));
+  let raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds, { style }));
   setStage("정의 검사 중");
   let verdict = judge(raw);
   const notes: string[] = [];
   if (verdict.problems.length) {
     notes.push(`첫 정의가 점검에 걸려 다시 씀: ${verdict.problems.join(" / ")}`);
     setStage(`${body.agent} 가 점검 결과를 보고 다시 쓰는 중`);
-    raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds, { previous: raw.trim().slice(0, 6000), problems: verdict.problems }));
+    raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds, { style, retry: { previous: raw.trim().slice(0, 6000), problems: verdict.problems } }));
     setStage("정의 다시 검사 중");
     verdict = judge(raw);
   }
-  const def = verdict.def;
+  let def = verdict.def;
   const rules = def ? validateIcon(def) : verdict.problems;
   if (!def || rules.length) throw new Error(`아이콘 정의가 규칙에 맞지 않아요: ${rules.join(" / ")}`);
   if (verdict.problems.length) notes.push(`다시 써도 남은 점검 이유: ${verdict.problems.join(" / ")}`);
-  const colorNote = typeof def.colorNote === "string" ? def.colorNote.trim() : "";
+  let colorNote = typeof def.colorNote === "string" ? def.colorNote.trim() : "";
   delete def.colorNote;
   let id = def.id as string;
   const taken = new Set([...body.existingIds, ...readGenerated(genDir).map((g) => g.id)]);
   for (let n = 2; taken.has(id); n++) id = `${def.id}-${n}`;
   def.id = id;
+
+  // 자기 검토: 그림을 에이전트에게 보여 주고 정의를 고치게 한다. 최대 MAX_FIXES 번 고치고 멈춘다.
+  const rounds: Round[] = [];
+  if (review) {
+    try {
+      for (let n = 0; n <= MAX_FIXES; n++) {
+        setStage(`검토용 그림 ${n + 1}번째 만드는 중`);
+        const pics = await renderViews(def, id, n);
+        const round: Round = { n, front: `/models/generated/review/${id}-r${n}-front.png`, three: `/models/generated/review/${id}-r${n}-three.png`, issues: [], ok: false };
+        rounds.push(round);
+        if (n === MAX_FIXES) break;
+        setStage(`${body.agent} 가 그림을 보고 검토하는 중 (${n + 1}/${MAX_FIXES})`);
+        const ans = await askAgent(body.agent, reviewPrompt(body.prompt, JSON.stringify(def), style, n + 1, MAX_FIXES), 240_000, [pics.front, pics.three]);
+        const j = extractJson(ans) as { ok?: boolean; issues?: unknown; def?: unknown };
+        round.issues = Array.isArray(j.issues) ? j.issues.filter((x): x is string => typeof x === "string") : [];
+        if (j.ok === true || !j.def) {
+          round.ok = true;
+          break;
+        }
+        const next = j.def as Record<string, unknown>;
+        next.id = id;
+        const nextNote = typeof next.colorNote === "string" ? next.colorNote.trim() : "";
+        delete next.colorNote;
+        const bad = validateIcon(next);
+        if (bad.length) {
+          notes.push(`검토 ${n + 1}회차 고침이 규칙에 맞지 않아 버림: ${bad.join(" / ")}`);
+          break;
+        }
+        if (nextNote && !colorNote) colorNote = nextNote;
+        def = next;
+      }
+    } catch (e) {
+      notes.push(`자기 검토를 멈춤: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
 
   setStage("Blender 로 만드는 중");
   mkdirSync(genDir, { recursive: true });
@@ -90,7 +144,7 @@ async function iconJob(body: { agent: AgentId; prompt: string; existingIds: stri
   writeFileSync(defPath, JSON.stringify(def, null, 2));
   const r = await run(
     BLENDER,
-    ["-b", "--python", join(root, "scripts/blender_export.py"), "--", "--harness", HARNESS, "--icon", defPath, "--out", genDir, "--name", id, "--finishes", "clay", "gloss", "glass", "--thumb", join(genDir, `${id}.png`)],
+    ["-b", "--python", join(root, "scripts/blender_export.py"), "--", "--harness", HARNESS, "--icon", defPath, "--out", genDir, "--name", id, "--finishes", "clay", "gloss", "glass", "--thumb", join(genDir, `${id}.png`), "--maxkb", "600"],
     { timeoutMs: 240_000 },
   );
   if (r.code !== 0 || !r.stdout.includes("CLAYEXPORT")) throw new Error(`Blender 실패: ${(r.stderr || r.stdout).trim().slice(-400)}`);
@@ -103,7 +157,7 @@ async function iconJob(body: { agent: AgentId; prompt: string; existingIds: stri
     thumb: `/models/generated/${id}.png`,
   };
   writeFileSync(genIndex, JSON.stringify([...readGenerated(genDir), entry], null, 2));
-  return { asset: entry, colorNote, notes };
+  return { asset: entry, colorNote, notes, rounds, style };
 }
 
 // Blender 폴더: .blend 가 새로 생기거나 바뀌면 헤드리스 Blender 로 .glb 로 내보낸다(한 번에 하나).

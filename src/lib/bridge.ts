@@ -38,7 +38,9 @@ export async function waitJob(id: string, onStage: (s: string) => void): Promise
 export const startScene = (agent: AgentId, state: SceneState, assets: { id: string; name: string }[], prompt: string) =>
   post("/api/scene", { agent, state, assets, prompt });
 
-export const startIcon = (agent: AgentId, prompt: string, existingIds: string[]) => post("/api/icon", { agent, prompt, existingIds });
+export type IconStyle = "clay" | "puffy";
+export type IconRound = { n: number; front: string; three: string; issues: string[]; ok: boolean };
+export const startIcon = (agent: AgentId, prompt: string, existingIds: string[], opts: { style?: IconStyle; review?: boolean } = {}) => post("/api/icon", { agent, prompt, existingIds, ...opts });
 
 /** AI 로 만든 아이콘 하나를 지운다(파일과 목록 항목). 생성물만 지워진다. */
 export async function deleteGenerated(id: string): Promise<void> {
