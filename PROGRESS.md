@@ -83,3 +83,19 @@
   - 이름을 바꾼 inbox 자산도 파일이 갱신되면 이름은 유지, 파일 이름이 바뀐 것은 새 자산으로 들어옴
   - 가져온 자산은 `pnpm bridge` 가 없어도 남지만 inbox 반영은 브리지가 켜져 있어야 함. 일괄 내보내기 중에는 썸네일을 찍지 않음
   - Blender 5.3 에서만 확인(꼭짓점 색 옵션 이름은 4.2 이상)
+
+## 12-06 고퀄 렌더
+- 내보내기 구역 「PNG 내보내기」 아래에 「고퀄 렌더」(빠름 48 spp / 최종 128 spp, 크기는 내보내기 크기). 지금 화면 한 장만. 기존 PNG·일괄 ZIP 은 그대로
+- 흐름: 웹이 같은 순간에 웹 PNG 와 glb 를 뽑음 -> 브리지 `POST /api/hq`(본문 glb, 장면 값은 `x-pinch-hq` 헤더) -> `scripts/hq_render.py`(Blender 헤드리스, Cycles, Metal GPU 없으면 CPU, 노이즈 제거) 가 선형 EXR 로 그림 -> `scripts/hq_post.py` 가 three ACESFilmic 식 + 노출 -> sRGB, 접지 그림자 정리, 단색 배경이면 합성 -> PNG. 진행은 단계(보내기·준비·렌더·후처리)와 경과 초. 끝나면 웹 PNG 대비 모달 + 내려받기(`<자산>-<각도>-hq.png`). 브리지가 꺼져 있으면 AI 탭처럼 안내(`pnpm bridge`), 동시 요청은 `409 busy`, 실패는 Blender 끝 로그를 이유로 보여 줌. 결과 PNG 는 임시 폴더 `pinch-hq` 에 최근 6개만
+- 방식 선택: **웹에서 GLTFExporter 로 장면 모델을 glb 로 보냄**(`ViewportHandle.exportGlb`). 이유: 주색 tint(색상각 계열)·표정(켜진 부품만)·애니메이션 자세·회전·팬·재질 결(clearcoat·transmission 확장 포함)·IndexedDB 가져온 것·생성 아이콘·inbox 가 자산 경로 해석이나 규칙 이식 없이 웹과 같게 나옴. Blender 쪽엔 카메라·조명·접지·톤만 있음. 원본 재질 참조(`userData.origMaterial`)는 내보내는 동안만 치움
+- 톤 한 곳: `src/lib/render-config.ts` 의 `TONE`(ACESFilmic, 노출 1)을 웹 Canvas 가 쓰고 같은 값을 요청에 실어 브리지가 받음. 웹 조명 세기(`WEB_LIGHTS`)도 여기서 읽음. Cycles 광량은 soft 가 시안 (d)안(월드 0.45, 키 1000, 필 200, 림 450), studio·rim 은 웹 세기 비율로 환산(색 차이는 안 맞춤)
+- 노출 배율 `HQ_EXPOSURE_CAL`: 시안 0.39 에서 파랑 멘치가 ΔE 4.3 이라 0.31~0.39 를 다시 훑어 0.36 으로(0.35~0.37 이 최소)
+- 그림자: Cycles 접지판(shadow catcher)을 웹 그림자 판 높이(-1.02, 팬 따라 이동)에 두고, 발밑 타원(카메라 거리·시야각·팬에 맞춰 계산) 밖은 지움, 알파에 `그림자 슬라이더 / 0.3` 을 곱함(0 이면 없음, 기본 0.3 이면 Cycles 그대로)
+- 시안 파일(`.omc/samples/hq-render`)은 그대로. 정본은 `scripts/hq_render.py`, `hq_post.py`, 색 차이 재는 `hq_compare.py`
+- 확인: `pnpm test` 88개(새: 조명 환산·타원·Blender 값·요청 검사·파일명·한 번에 하나·출력 줄 읽기·결과 정리), `pnpm build`, `node e2e/hq.ts`(dev 5199 + 브리지) 멘치(파랑+윙크)·종·가져온 glb. 웹 PNG 대비 ΔE: 멘치 2.1, 종 0.6, 가져온 호치 2.35(빠름·최종 같음). 시간(1024px, 이 맥 Metal, 버튼 누른 뒤 모달까지): 빠름 약 9~10초, 최종 약 11~12초. 캡처 `docs/shots/1206-hq/`(웹·고퀄 PNG, 비교판 `*-sheet.png`, 진행·모달·Bridge off)
+- 남은 흠
+  - 멘치 파랑은 웹보다 채도가 조금 낮음(dS -0.05, 포화 파랑이 톤 곡선에서 눌림)
+  - studio·rim 조명, 글로시·글래스 결, 2048px 은 ΔE 를 재지 않음
+  - 진행은 샘플 단위 퍼센트 없이 단계와 경과 초만(Cycles 가 배경 실행에서 샘플 로그를 안 줌)
+  - 재생 중이면 누른 순간의 자세로 그림(애니메이션 한 프레임). 고퀄은 장면 한 장 전용이라 클립 연속 렌더 없음
+  - 웹 환경광(Lightformer)과 Cycles 월드는 다른 모델이라 반사 하이라이트 모양은 다름
