@@ -30,3 +30,22 @@
 - 삭제: `DELETE /api/generated/<id>` (`server/generated.ts`, 목록에 있는 생성물만, id 모양 검사). 왼쪽 목록의 생성 아이콘에 삭제 버튼(확인 한 번). `LeftPanel` 의 `onDeleted` 를 `App.tsx` 가 받아 목록에서 빼고 선택을 붐치로 돌려야 함
 - 하네스 compare 는 안 씀: 기준 그림(GPT 이미지 생성, 크레딧)이 있어야 IoU 를 재는데 새 아이콘엔 기준이 없음. 대신 Blender 가 만든 정지 PNG 를 미리보기로 씀
 - 전후 비교: `docs/shots/ai-icons/before-after.png` (요청 3개 x 에이전트 2개). 점검 한계: 상자는 회전을 무시한 대략치라 모양이 실제로 예쁜지는 못 가림
+
+## 12-06 독립 결정 (킬른에서 넘어옴)
+- 사용자 결정: 3D 는 킬른 작업대가 아니라 이 레포에서 독립 제품으로. 이름 **Pinch(핀치)** (빚기 핀치 → 굽기 킬른). 상표·도메인 확인 전, 레포 이름 변경(watiya/clay-studio → pinch)도 아직.
+- 킬른에서만 자란 것(bench3d: tint·face·gizmo·groups·checks·actions·bridge·devModels, Wk3·Viewport3d·ViewGizmo, 샘플 마스코트 다섯)을 이쪽으로 되가져올 후보. 인계 `.omc/handoffs/from-kiln-1206.md`.
+- 킬른 미커밋 아이콘 교체분: **Hunyuan 종만 가져옴**, 하네스 아이콘 12개 교체분은 버림. 아이콘은 puffy(풍선 결)로 새로 그림.
+
+## 12-06 킬른에서 되가져옴
+- 옮김: 주색 바꾸기(`src/lib/tint.ts`, 속성 「색」: 견본 6 + 직접 고르기 + 원본), 마스코트 표정 일곱(`face.ts`, 속성 「표정」, 캐릭터이고 표정 부품이 있을 때만), 보기 기즈모(`gizmo.ts` + `components/ViewGizmo.tsx`, 오른쪽 위 축 원과 돋보기·손). 킬른의 theme/kit/i18n·k-* 클래스는 안 가져오고 이 레포 토큰과 클래스로 다시 입힘. groups.ts·checks.ts 는 위 기능이 안 써서 안 가져옴
+- `SceneState` 에 `tint`, `face` 추가. 되돌리기 기록에 들어감(표정 슬픔 -> 되돌리기 -> 윙크 확인). 표정 부품이 다 켜져 겹치던 문제(킬른 0acfa8c)는 `faceVisibility` 로 고른 표정 부품만 켜서 해결. 자산을 바꾸면 주색은 비움
+- 기즈모는 뷰포트 바깥 형제 요소라 기존 끌기 회전·우클릭 팬·스페이스 팬·휠과 안 겹침(헤드리스로 확인). 확대·이동 끌기는 각도를 안 바꿈. 일괄 내보내기 중에는 기즈모를 숨김. 내보내기 PNG 에는 안 찍힘
+- 마스코트 파일: 호치·멘치·단디는 킬른과 바이트 동일. 붐치(10MB -> 2.0MB)와 솔치(sheen 색을 바탕색으로 옮긴 판)는 킬른 것으로 교체, 썸네일 다시 찍음
+- 종 아이콘: Hunyuan 판(`kiln/.omc/icon-revert-backup/.../icon-bell.glb`)으로 기존 Blender 종을 대체. 한 파일뿐이라 icons.json 의 종은 클레이 결만 있음(글로시·글래스 파일 삭제). 하네스 아이콘 12개 교체분·glass/gloss 는 안 가져옴
+- 확인: `pnpm test` 58개 통과, `pnpm build` 통과, `node e2e/bench.ts`(dev 서버 필요) 11개 통과. 캡처 `docs/shots/1206/` 01~11
+- 남은 흠
+  - AI 동작(actions.ts)에 tint·face 가 없음. 공유 링크 해시에는 들어감
+  - 표정은 킬른 마스코트 구성(Eyes*·Mouth*·Brows)에만 반응. 다른 캐릭터(호치 등)는 표정 칸이 안 보일 수 있음
+  - 종은 결 비교(클레이·글로시·글래스)가 안 됨. `pnpm icons` 를 돌리면 종이 Blender 판으로 되돌아옴(export-icons 에 종 예외 필요)
+  - 일괄 내보내기는 주색·표정을 현재 장면 값 그대로 쓰지 않음(자산마다 기본 표정, 주색은 모델 안 맞으면 무시)
+  - 이름 말고 견본 색 6개는 임의 값(하네스 토큰 아님)
