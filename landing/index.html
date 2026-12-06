@@ -464,6 +464,22 @@ html.mo .band.lit::before{transform:scaleX(1)}
 /* 터치 기기: 유리 뒤 흐림을 빼서 가볍게 (뒤에 있는 건 이미 흐린 빛뿐) */
 @media(hover:none){.stage{backdrop-filter:none;-webkit-backdrop-filter:none}}
 @media(prefers-reduced-motion:reduce){.pop{transform:none}.code span{transform:none}}
+
+/* 내비: 고정 띠 대신 첫 화면 안에 놓는 투명 줄 */
+header.nav{position:absolute;top:14px;left:50%;right:auto;transform:translateX(-50%);width:min(1280px,100% - 64px);height:56px;padding:0;gap:14px;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+header.nav .logo{gap:8px;font-size:18px}
+header.nav .mk{width:22px;height:22px;background-image:image-set(url("_shared/mark-22.png") 1x,url("_shared/mark-44.png") 2x,url("_shared/mark-66.png") 3x)}
+header.nav nav{gap:30px;margin:0 auto}
+header.nav nav a{padding:0;border-radius:0;font-size:14px;font-weight:500;color:var(--ink2)}
+header.nav nav a:hover{color:var(--ink)}
+header.nav .lang{padding:3px;border:0;box-shadow:inset 0 0 0 1px var(--line);margin-left:0}
+header.nav .lang button{height:26px;min-width:34px;padding:0 9px;font-size:12px;font-weight:650;letter-spacing:.03em}
+header.nav .btn.sm{height:40px;padding:0 18px;font-size:14px;font-weight:650}
+.hero{padding-top:124px}
+@media(max-width:960px){header.nav nav{gap:22px}header.nav .btn.sm{height:44px}}
+@media(max-width:720px){header.nav{width:calc(100% - 40px)}.hero{padding-top:100px}}
+@media(min-width:621px){header.nav nav{display:flex}}
+@media(max-width:620px){header.nav{top:10px;gap:10px}header.nav nav{display:none}header.nav .lang{margin-left:auto}header.nav .lang button{height:30px}}
 </style>
 </head>
 <body>
@@ -471,9 +487,8 @@ html.mo .band.lit::before{transform:scaleX(1)}
 <header class="nav">
   <a class="logo" href="#top" aria-label="Pinch"><i class="mk"></i>Pinch</a>
   <nav aria-label="Sections">
-    <a href="#make">AI + Blender</a>
+    <a href="#make" data-t="n0"></a>
     <a href="#play" data-t="n1"></a>
-    <a href="#crew" data-t="n2"></a>
     <a href="#editor" data-t="n3"></a>
   </nav>
   <div class="lang" role="group" aria-label="Language">
@@ -498,12 +513,12 @@ html.mo .band.lit::before{transform:scaleX(1)}
   </div>
   <div class="stage">
     <div class="hill"></div>
-    <div class="dock" aria-hidden="true"><span><img src="a/img/i-gift-gloss.webp" alt=""></span><span><img src="a/img/i-coin-glass.webp" alt=""></span><span><img src="a/img/gen-puffy-alarm-bell.webp" alt=""></span><span><img src="a/img/i-piggy-gloss.webp" alt=""></span><span><img src="a/img/gen-puffy-heart-glow.webp" alt=""></span><span><img src="a/img/i-home-glass.webp" alt=""></span></div>
+    <div class="dock" aria-hidden="true"><span><img src="a/img/i-piggy-gloss.webp" srcset="a/img/i-piggy-gloss.webp 1x, a/img/i-piggy-gloss-2x.webp 2x, a/img/i-piggy-gloss-3x.webp 3x" alt=""></span><span><img src="a/img/i-coin-glass.webp" srcset="a/img/i-coin-glass.webp 1x, a/img/i-coin-glass-2x.webp 2x, a/img/i-coin-glass-3x.webp 3x" alt=""></span><span><img src="a/img/i-gift-gloss.webp" srcset="a/img/i-gift-gloss.webp 1x, a/img/i-gift-gloss-2x.webp 2x, a/img/i-gift-gloss-3x.webp 3x" alt=""></span><span><img src="a/img/i-lock-gloss.webp" srcset="a/img/i-lock-gloss.webp 1x, a/img/i-lock-gloss-2x.webp 2x, a/img/i-lock-gloss-3x.webp 3x" alt=""></span><span><img src="a/img/i-shield.webp" srcset="a/img/i-shield.webp 1x, a/img/i-shield-2x.webp 2x, a/img/i-shield-3x.webp 3x" alt=""></span><span><img src="a/img/i-home-gloss.webp" srcset="a/img/i-home-gloss.webp 1x, a/img/i-home-gloss-2x.webp 2x, a/img/i-home-gloss-3x.webp 3x" alt=""></span></div>
     <div class="pr" aria-hidden="true"><span id="hsay"></span><i class="caret"></i></div>
     <div class="cv" aria-hidden="true">
       <i class="ck"></i>
-      <pre class="dsg"><span style="--k:0">{ <b>"id"</b>: "puffy-alarm-bell",</span><span style="--k:1">  <b>"shape"</b>: "puffy", <b>"pleat"</b>: 0.4,</span><span style="--k:2">  <b>"color"</b>: "primary", <b>"tone"</b>: "deep",</span><span style="--k:3">  <b>"gradient"</b>: "soft" }</span></pre>
-      <div class="obj"><img class="ghost" src="a/img/gen-puffy-alarm-bell.webp" alt=""><div class="rev"><div><img src="a/img/gen-puffy-alarm-bell.webp" alt=""><img class="g2" src="a/img/gen-puffy-alarm-bell-gloss.webp" alt=""></div></div></div>
+      <pre class="dsg"><span style="--k:0">{ <b>"id"</b>: "gift-box",</span><span style="--k:1">  <b>"shape"</b>: "rounded-box", <b>"bevel"</b>: 0.19,</span><span style="--k:2">  <b>"ribbon"</b>: "bow", <b>"color"</b>: "primary",</span><span style="--k:3">  <b>"finish"</b>: "gloss" }</span></pre>
+      <div class="obj"><img class="ghost" src="a/img/i-gift.webp" srcset="a/img/i-gift.webp 1x, a/img/i-gift-2x.webp 2x, a/img/i-gift-3x.webp 3x" alt=""><div class="rev"><div><img src="a/img/i-gift.webp" srcset="a/img/i-gift.webp 1x, a/img/i-gift-2x.webp 2x, a/img/i-gift-3x.webp 3x" alt=""><img class="g2" src="a/img/i-gift-gloss.webp" srcset="a/img/i-gift-gloss.webp 1x, a/img/i-gift-gloss-2x.webp 2x, a/img/i-gift-gloss-3x.webp 3x" alt=""></div></div></div>
     </div>
     <span class="stp" aria-hidden="true"></span><i class="bar"></i>
     <div class="hochi" id="hero" role="button" tabindex="0" aria-label="Hochi">
@@ -528,7 +543,7 @@ html.mo .band.lit::before{transform:scaleX(1)}
         <h3 data-t="s1_h"></h3>
         <div class="say" aria-live="off"><span id="typed"></span><i class="caret"></i></div>
         <div class="who"><span>Claude</span><span>Codex</span><small data-t="s1_w"></small></div>
-        <pre class="code" id="code"><em>puffy-alarm-bell.json <small data-t="s1_cut"></small></em><span>{ <b>"id"</b>: "puffy-alarm-bell",</span><span>  <b>"motion"</b>: "wiggle", <b>"parts"</b>: [</span><span>  { <b>"shape"</b>: "puffy", <b>"pleat"</b>: 0.4,</span><span>    <b>"color"</b>: "primary", <b>"tone"</b>: "deep",</span><span>    <b>"gradient"</b>: "soft" },</span><span>  { <b>"shape"</b>: "sphere",</span><span>    <b>"color"</b>: "primary", <b>"tone"</b>: "deep" },</span><span>  { <b>"shape"</b>: "sphere", <b>"color"</b>: "white" },</span><span>  { <b>"shape"</b>: "sphere", <b>"color"</b>: "white" },</span><span>  { <b>"shape"</b>: "sphere", <b>"color"</b>: "white" } ] }</span></pre>
+        <pre class="code" id="code"><em>gift-box.json <small data-t="s1_cut"></small></em><span>{ <b>"id"</b>: "gift-box",</span><span>  <b>"motion"</b>: "wiggle", <b>"parts"</b>: [</span><span>  { <b>"shape"</b>: "rounded-box", <b>"bevel"</b>: 0.19,</span><span>    <b>"color"</b>: "primary", <b>"tone"</b>: "deep" },</span><span>  { <b>"shape"</b>: "rounded-box",</span><span>    <b>"color"</b>: "primary", <b>"tone"</b>: "deep" },</span><span>  { <b>"shape"</b>: "band", <b>"color"</b>: "white" },</span><span>  { <b>"shape"</b>: "band", <b>"color"</b>: "white" },</span><span>  { <b>"shape"</b>: "bow", <b>"color"</b>: "white" } ],</span><span>  <b>"finish"</b>: "gloss" }</span></pre>
         <p data-t="s1_p"></p>
       </article>
 
@@ -552,14 +567,14 @@ html.mo .band.lit::before{transform:scaleX(1)}
       <article class="card st s3 pop" data-st="2" style="--c:var(--pink);--i:.2s">
         <span class="lab"><b class="n">3</b><span data-t="s3_l"></span></span>
         <h3 data-t="s3_h"></h3>
-        <div class="art"><img id="genImg" src="a/img/gen-puffy-alarm-bell.webp" alt=""></div>
-        <div class="chips" data-swap="genImg" data-pre="a/img/gen-puffy-alarm-bell">
+        <div class="art"><img id="genImg" src="a/img/i-gift.webp" srcset="a/img/i-gift.webp 1x, a/img/i-gift-2x.webp 2x, a/img/i-gift-3x.webp 3x" alt=""></div>
+        <div class="chips" data-swap="genImg" data-pre="a/img/i-gift">
           <button type="button" data-v="-gloss" aria-pressed="false" data-t="m2"></button>
           <button type="button" data-v="-glass" aria-pressed="false" data-t="m3"></button>
           <button type="button" data-v="" aria-pressed="true" data-t="m1"></button>
         </div>
         <p data-t="s3_p"></p>
-        <div class="sibs"><img src="a/img/gen-puffy-heart-glow.webp" alt=""><img src="a/img/gen-puffy-love-heart.webp" alt=""><span data-t="s3_n"></span></div>
+        <div class="sibs"><img src="a/img/i-piggy.webp" srcset="a/img/i-piggy.webp 1x, a/img/i-piggy-2x.webp 2x, a/img/i-piggy-3x.webp 3x" alt=""><img src="a/img/i-lock.webp" srcset="a/img/i-lock.webp 1x, a/img/i-lock-2x.webp 2x, a/img/i-lock-3x.webp 3x" alt=""><span data-t="s3_n"></span></div>
       </article>
     </div>
 
@@ -627,7 +642,7 @@ html.mo .band.lit::before{transform:scaleX(1)}
       <article class="card c-fin pop" style="--i:.16s">
         <span class="lab" data-t="m_l"></span>
         <h3 data-t="m_h"></h3>
-        <div class="art" style="--w:220px"><img id="finImg" src="a/img/i-piggy-gloss.webp" alt=""></div>
+        <div class="art" style="--w:220px"><img id="finImg" src="a/img/i-piggy-gloss.webp" srcset="a/img/i-piggy-gloss.webp 1x, a/img/i-piggy-gloss-2x.webp 2x, a/img/i-piggy-gloss-3x.webp 3x" alt=""></div>
         <div class="chips" data-swap="finImg" data-pre="a/img/i-piggy">
           <button type="button" data-v="-gloss" aria-pressed="true" data-t="m2"></button>
           <button type="button" data-v="-glass" aria-pressed="false" data-t="m3"></button>
@@ -705,7 +720,7 @@ html.mo .band.lit::before{transform:scaleX(1)}
         </div>
         <div class="outs">
           <div class="out"><div class="pic checker"><img src="a/img/menchi.webp" alt=""></div><b data-t="o1"></b><small data-t="o1s"></small></div>
-          <div class="out"><div class="pic stack"><img src="a/img/hochi-y03.webp" alt=""><img src="a/img/hochi-y06.webp" alt=""><img src="a/img/hochi-y09.webp" alt=""></div><b data-t="o2"></b><small data-t="o2s"></small></div>
+          <div class="out"><div class="pic stack"><img src="a/img/menchi-y03.webp" alt=""><img src="a/img/menchi-y06.webp" alt=""><img src="a/img/menchi-y09.webp" alt=""></div><b data-t="o2"></b><small data-t="o2s"></small></div>
           <div class="out"><div class="pic hq"><img id="capHq2" src="a/img/cap-hq-en.webp" alt="" loading="lazy"></div><b data-t="o3"></b><small data-t="o3s"></small></div>
         </div>
       </article>
@@ -740,8 +755,8 @@ html.mo .band.lit::before{transform:scaleX(1)}
     </div>
     <div class="frame pop">
       <img class="cap" id="cap" src="a/img/app-en/look.webp" alt="" loading="lazy">
-      <img class="stk s1" src="a/img/i-gift.webp" alt="">
-      <img class="stk s2" src="a/img/i-coin-gloss.webp" alt="">
+      <img class="stk s1" src="a/img/i-gift.webp" srcset="a/img/i-gift.webp 1x, a/img/i-gift-2x.webp 2x, a/img/i-gift-3x.webp 3x" alt="">
+      <img class="stk s2" src="a/img/i-coin-gloss.webp" srcset="a/img/i-coin-gloss.webp 1x, a/img/i-coin-gloss-2x.webp 2x, a/img/i-coin-gloss-3x.webp 3x" alt="">
     </div>
   </div>
 </section>
@@ -781,18 +796,18 @@ note:["No login, no API key. AI and Blender run on your own computer.","로그�
 k_h2:["One sentence in.<br>One clay icon out.","문장 하나가<br>클레이 아이콘으로"],
 k_s:["Claude or Codex writes the icon, Blender builds it, and the AI reviews the render before the icon reaches you.","Claude나 Codex가 아이콘을 설계하고 Blender가 제작. 완성 전에 AI가 렌더를 직접 보고 검토"],
 s1_l:["Say it","말하기"],s1_h:["A sentence is enough","문장 하나로 충분"],
-s1_say:["An alarm bell, puffy style","알림 종, 풍선 결로"],
+s1_say:["A gift box with a bow, glossy","리본 달린 선물 상자, 글로시 결로"],
 s1_w:["on your computer","내 컴퓨터에서 실행"],
 s1_cut:["(sizes and positions left out)","(크기와 위치 생략)"],
 s1_p:["The AI turns your sentence into an icon definition. Colors are roles like primary and white, never hex codes.","AI가 문장을 아이콘 정의로 변환. 색은 hex 값 대신 primary, white 같은 역할로 지정"],
 s2_l:["Blender builds it","Blender 제작"],s2_h:["Then the AI reviews its own work","만든 뒤 AI의 자기 검토"],
 s2_p:["Blender builds the model with no window open and renders a front and a 3/4 picture. The AI looks at both and fixes what is off, up to two times.","Blender가 창 없이 모델을 만들고 정면과 3/4 그림을 렌더. AI가 두 장을 보고 어색한 곳을 최대 2번 수정"],
-s2_f:["Front","정면"],s2_r0:["First draft","처음 그림"],s2_r1:["After fix 1","1번 고친 뒤"],s2_r2:["After fix 2","2번 고친 뒤"],
+s2_f:["Front","정면"],s2_r0:["First draft","처음 그림"],s2_r1:["Mid fix","중간 수정"],s2_r2:["Final","최종"],
 s2_c:["What it looks for","살펴보는 것"],s2_c1:["Floating parts","떠 있는 부품"],s2_c2:["Spikes","뾰족한 곳"],s2_c3:["One flat color","한 색 몰림"],s2_c4:["Wrong shape","요청과 다른 모양"],s2_c5:["Cheap finish","싸 보이는 마감"],
-s2_n:["These are the actual review renders of this bell, all three rounds.","이 종 아이콘을 만들 때 나온 실제 검토 렌더 세 라운드"],
+s2_n:["Renders from building this gift box: an early draft, a mid fix and the final.","이 선물 상자를 빚으며 나온 렌더. 초안, 중간 수정, 최종"],
 s3_l:["It lands in Pinch","Pinch에 도착"],s3_h:["A new clay icon in your list","목록에 새 클레이 아이콘"],
 s3_p:["Saved as a .glb. Turn it, tint it and export it like the built-in icons.","glb로 저장. 기본 아이콘처럼 각도와 색을 맞춰 내보내기"],
-s3_n:["Two hearts made the same way","같은 방법으로 만든 하트 둘"],
+s3_n:["A piggy bank and a lock, made the same way","같은 방법으로 만든 돼지 저금통과 자물쇠"],
 x_h:["The same bridge does three more things","같은 브리지로 하는 세 가지"],
 x1_l:["Scene actions","장면 조작"],x1_h:["Change the scene by talking","말로 장면 바꾸기"],
 x1_p:["A plain sentence becomes checked scene actions: angle, light, color and more.","평범한 문장을 각도, 조명, 색 같은 장면 동작으로 바꾸고 검증한 뒤 적용"],
@@ -828,7 +843,7 @@ c1s:["멘치","Menchi"],c2s:["호치","Hochi"],c3s:["솔치","Solchi"],c4s:["타
 w_n:["12 kinds of icons in clay, glossy and glass (the bell is clay only). Need another one? Ask the AI.","아이콘 12종. 클레이, 글로시, 글래스 세 가지 결(종은 클레이만). 더 필요하면 AI에게 요청"],
 e_tag:["The real thing","실제 화면"],e_h:["All of it, in one editor.","이 모든 것이 편집기 하나에"],
 e_s:["Assets on the left, your scene in the middle, every setting on the right.","왼쪽에 자산, 가운데에 장면, 오른쪽에 모든 설정"],
-g_h:["Go on, give it a pinch.","한 번 꼬집어 보기"]
+g_h:["Your first 3D, from one sentence.","문장 하나로 만드는 첫 3D"]
 };
 const SAY={en:["Pinch me!","Boing!","Again!","Squish!"],ko:["꼬집어 봐!","말랑!","한 번 더!","쭈욱!"]};
 let lang="en",say=0;
@@ -850,7 +865,7 @@ $$("[data-lang]").forEach(b=>b.addEventListener("click",()=>setLang(b.dataset.la
 
 /* turntable frames */
 const N=13,pad=n=>String(n).padStart(2,"0");
-$$("[data-turn]").forEach(t=>{for(let i=0;i<N;i++){const im=new Image();im.src="a/img/hochi-y"+pad(i)+".webp";im.alt="";im.draggable=false;if(i===6)im.className="on";t.appendChild(im)}});
+$$("[data-turn]").forEach(t=>{for(let i=0;i<N;i++){const im=new Image();im.src="a/img/menchi-y"+pad(i)+".webp";im.alt="";im.draggable=false;if(i===6)im.className="on";t.appendChild(im)}});
 function show(t,i){i=Math.max(0,Math.min(N-1,Math.round(i)));if(t._i===i)return;t._i=i;[...t.children].forEach((im,k)=>im.classList.toggle("on",k===i))}
 
 /* hero: look at cursor, sway when idle, squish on tap */
@@ -953,7 +968,8 @@ k_h2:["One sentence in.<br>One 3D icon out.","문장 하나가<br>3D 아이콘�
 s3_h:["A new 3D icon in your list","목록에 새 3D 아이콘"],
 m_h:["Glossy, glass or clay","글로시, 글래스, 클레이"],
 w_tag:["Crew","친구들"],
-w_n:["12 kinds of icons in glossy, glass and clay (the bell is clay only). Need another one? Ask the AI.","아이콘 12종. 글로시, 글래스, 클레이 세 가지 결(종은 클레이만). 더 필요하면 AI에게 요청"]
+n0:["How it works","만드는 과정"],
+w_n:["12 kinds of icons in glossy, glass and clay. Need another one? Ask the AI.","아이콘 12종. 글로시, 글래스, 클레이 세 가지 결. 더 필요하면 AI에게 요청"]
 });
 const ko=()=>lang==="ko"?1:0;
 
@@ -1027,6 +1043,15 @@ if(fine&&!calm){
   addEventListener("scroll",()=>{if(!queued){queued=true;requestAnimationFrame(paint)}},{passive:true});
   document.addEventListener("pointerleave",()=>live.forEach(s=>s._rim.classList.remove("near")));
 }
+}
+
+/* 아이콘 그림이 바뀔 때마다 배율별 그림(360, 720, 1024)을 함께 맞춘다 */
+{
+  const fit=im=>{const m=/^(.*\/i-[a-z-]+)\.webp$/.exec(im.getAttribute("src")||"");const v=m?m[1]+".webp 1x, "+m[1]+"-2x.webp 2x, "+m[1]+"-3x.webp 3x":"";
+    if(v){if(im.getAttribute("srcset")!==v)im.setAttribute("srcset",v)}else if(im.hasAttribute("srcset")&&/\/i-[a-z-]+-2x\.webp/.test(im.getAttribute("srcset")))im.removeAttribute("srcset")};
+  document.querySelectorAll("img").forEach(fit);
+  new MutationObserver(ms=>ms.forEach(m=>{if(m.type==="attributes"){if(m.target.tagName==="IMG")fit(m.target)}else m.addedNodes.forEach(n=>{if(n.nodeType===1){if(n.tagName==="IMG")fit(n);n.querySelectorAll("img").forEach(fit)}})}))
+    .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["src"]});
 }
 </script>
 </body>
