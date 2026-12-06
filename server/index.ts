@@ -1,13 +1,13 @@
 // 로컬 브리지. 화면(5173)이 부르면 claude -p / codex exec 를 띄우고, 새 아이콘은 Blender 헤드리스로 만든다.
 // 실행: pnpm bridge   (기본 포트 8787, 이 PC 안에서만 받는다)
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENTS, askAgent, isInstalled, run, type AgentId } from "./agents.ts";
 import { iconPrompt, reviewPrompt, scenePrompt, type AssetBrief, type Variant } from "./prompts.ts";
 import { MAX_FIXES as PLAN_MAX_FIXES, type StepId } from "../src/lib/aiplan.ts";
-import { batchDir, listBatches, newBatchId, pickCandidate, readBatch, saveBatch, type Batch, type Candidate } from "./candidates.ts";
+import { batchDir, listBatches, newBatchId, pickCandidate, readBatch, removeCandidate, saveBatch, type Batch, type Candidate } from "./candidates.ts";
 import { extractJson } from "../src/lib/actions.ts";
 import { checkQuality, validateIcon, type IconStyle } from "../src/lib/dsl.ts";
 import { readGenerated, removeGenerated } from "./generated.ts";
@@ -362,6 +362,18 @@ createServer(async (req, res) => {
       return send(res, 202, { id: job.id });
     }
     if (req.method === "GET" && url.pathname === "/api/candidates") return send(res, 200, listBatches(genDir));
+    if (req.method === "DELETE" && url.pathname.startsWith("/api/candidates/")) {
+      const [batchId, index] = url.pathname.slice("/api/candidates/".length).split("/");
+      try {
+        return send(res, 200, { removed: removeCandidate(genDir, decodeURIComponent(batchId), Number(index)) });
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    // 생성 아이콘이 만들어진 때(파일 수정 시각). 보관함의 날짜 거르기가 쓴다
+    if (req.method === "GET" && url.pathname === "/api/generated") {
+      return send(res, 200, readGenerated(genDir).map((g) => ({ id: g.id, createdAt: existsSync(join(genDir, `${g.id}.glb`)) ? Math.round(statSync(join(genDir, `${g.id}.glb`)).mtimeMs) : null })));
+    }
     if (req.method === "POST" && url.pathname === "/api/icon/pick") {
       const body = (await readBody(req)) as { batchId?: string; index?: number; existingIds?: string[]; review?: boolean };
       try {

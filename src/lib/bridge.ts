@@ -80,3 +80,21 @@ export async function fetchHqPng(path: string): Promise<Blob> {
   if (!res.ok) throw new Error(`bridge ${res.status}`);
   return res.blob();
 }
+
+/** 보관한 후보 하나를 지운다 */
+export async function deleteCandidate(batchId: string, index: number): Promise<void> {
+  const res = await fetch(`${BRIDGE}/api/candidates/${encodeURIComponent(batchId)}/${index}`, { method: "DELETE" });
+  if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? t('b3.bridgeResp', { n: res.status }));
+}
+
+/** 생성 아이콘이 만들어진 때(id별). 브리지가 꺼져 있으면 빈 값 */
+export async function generatedDates(): Promise<Record<string, number>> {
+  try {
+    const res = await fetch(`${BRIDGE}/api/generated`);
+    if (!res.ok) return {};
+    const list = (await res.json()) as { id: string; createdAt: number | null }[];
+    return Object.fromEntries(list.filter((g) => g.createdAt).map((g) => [g.id, g.createdAt as number]));
+  } catch {
+    return {};
+  }
+}

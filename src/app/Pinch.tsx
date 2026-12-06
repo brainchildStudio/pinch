@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { zipSync } from 'fflate'
 import { t, useLang } from '../i18n'
-import { applyActions, type Action } from '../lib/actions.ts'
+import { applyActions, describeAction, type Action } from '../lib/actions.ts'
 import { loadAssets, type Asset } from '../lib/assets.ts'
-import { deleteGenerated } from '../lib/bridge.ts'
+import { deleteCandidate, deleteGenerated, generatedDates, listCandidates, type CandidateBatch } from '../lib/bridge.ts'
 import { changedFiles, fetchInboxFile, goneFiles, inboxId, inboxKind, readInbox, type InboxInfo } from '../lib/inbox.ts'
 import { cleanName, loadImports, removeImport, saveImport, type ImportRec } from '../lib/imports.ts'
 import { autofix, colorEq, openChecks, runChecks, scoreOf, signatureOf } from '../lib/checks.ts'
 import { useHistory } from '../lib/useHistory.ts'
+import { loadSnaps, removeSnap, saveSnap } from '../lib/snapStore.ts'
+import { MAX_SCENES, addVersion, finishOf, lastAi, scenesOf, versionsOf, type LibItem, type Snap, type SnapSource } from '../lib/snaps.ts'
+import { applyPreset, makePreset, readPresets, stripLocked, MAX_PRESETS, type PresetStore } from '../lib/presets.ts'
 import { groupKeyOf } from '../lib/history.ts'
 import { BACKGROUND_SWATCHES, TINT_SWATCHES } from '../lib/palette.ts'
 import { DEFAULT_FACE_ID, FACES, type FaceId } from '../lib/face.ts'
@@ -16,11 +19,13 @@ import './theme.css'
 import './kit.css'
 import './wk.css'
 import './wk3.css'
+import './lib.css'
 import { Icon } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
 import { AiPane, CheckList, Num, Sec, useBridge } from './Wk3Parts'
 import { actionTargets, type Target } from '../lib/aiplan.ts'
 import { HqRender } from './HqRender'
+import { LibraryPane, SetLock, VersionsPane } from './Library'
 import { ViewGizmo } from './ViewGizmo'
 import { Viewport3d, NO_INSPECT, type Inspect, type AnimState, type ClipInfo, type ViewportHandle } from './Viewport3d'
 
@@ -28,6 +33,15 @@ const steps = () => [t('w3.step1'), t('w3.step2'), t('w3.step3')]
 const rafs = (n: number) => new Promise<void>((ok) => (function tick(i: number) { i <= 0 ? ok() : requestAnimationFrame(() => tick(i - 1)) })(n))
 const NO_ANIM: AnimState = { clip: null, time: 0, playing: false }
 const STORE = 'pinch:doc'
+const PRESETS_KEY = 'pinch:presets'
+const NAMES_KEY = 'pinch:lib-names'
+const readJson = (key: string): unknown => {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? 'null')
+  } catch {
+    return null
+  }
+}
 
 /** 목록에 보이는 3D 파일 하나. 기본 자산, AI 로 만든 아이콘, 이 방문에서 가져온 파일 */
 interface Item {
@@ -134,6 +148,13 @@ function Workbench() {
   const [locals, setLocals] = useState<Local[]>([])
   const [kind, setKind] = useState<'character' | 'icon'>('character')
   const [query, setQuery] = useState('')
+  const [lib, setLib] = useState(false)
+  const [snaps, setSnaps] = useState<Snap[]>([])
+  const [batches, setBatches] = useState<CandidateBatch[]>([])
+  const [dates, setDates] = useState<Record<string, number>>({})
+  const [names, setNames] = useState<Record<string, string>>(() => (readJson(NAMES_KEY) as Record<string, string> | null) ?? {})
+  const [pre, setPre] = useState<PresetStore>(() => readPresets(readJson(PRESETS_KEY)))
+  const lockPreset = pre.locked ? pre.list.find((p) => p.id === pre.active) : undefined
   const [checked, setChecked] = useState<string[]>([])
   const [delAsk, setDelAsk] = useState<string | null>(null)
   const [clips, setClips] = useState<ClipInfo[]>([])
@@ -142,7 +163,7 @@ function Workbench() {
   const [override, setOverride] = useState<{ assetId: string; rotation: SceneState['rotation'] } | null>(null)
   const [tween, setTween] = useState<SceneState['rotation'] | null>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
-  const [tab, setTab] = useState<'props' | 'check' | 'ai'>('props')
+  const [tab, setTab] = useState<'props' | 'check' | 'ai' | 'ver'>('props')
   const [inspect, setInspect] = useState<Inspect>(NO_INSPECT)
   const [aiFlash, setFlash] = useState<Target[]>([])
   const flashTimer = useRef<number | undefined>(undefined)
@@ -176,6 +197,7 @@ function Workbench() {
       setLocals(imps.sort((x, y) => x.added - y.added).map(fromRec))
       setLoaded(true)
     })
+    void loadSnaps().then(setSnaps)
   }, [reset])
   useEffect(
     () => () => {
@@ -186,13 +208,25 @@ function Workbench() {
     [],
   )
 
-  const items: Item[] = useMemo(() => [...assets.map(toItem), ...locals.map(({ url: _u, blob: _b, added: _a, ...rest }) => rest)], [assets, locals])
+  const items: Item[] = useMemo(
+    () => [...assets.map(toItem).map((i) => (i.generated && names[`icon:${i.id}`] ? { ...i, name: names[`icon:${i.id}`] } : i)), ...locals.map(({ url: _u, blob: _b, added: _a, ...rest }) => rest)],
+    [assets, locals, names],
+  )
   const shown = items.filter((i) => i.kind === kind && (i.name.toLowerCase().includes(query.trim().toLowerCase()) || i.id.includes(query.trim().toLowerCase())))
   const count = (k: 'character' | 'icon') => items.filter((i) => i.kind === k).length
   const asset = items.find((i) => i.id === state.assetId)
 
   // 되돌리기 묶음 규칙은 useHistory. 연속 값(groupKeyOf)만 묶는다
-  const onChange = useCallback((patch: Partial<SceneState>) => commit((s) => ({ ...s, ...patch }), groupKeyOf(patch)), [commit])
+  const locked = !!lockPreset
+  const onChange = useCallback(
+    (raw: Partial<SceneState>) => {
+      const patch = stripLocked(raw, locked)
+      if (Object.keys(patch).length) commit((s) => ({ ...s, ...patch }), groupKeyOf(patch))
+    },
+    [commit, locked],
+  )
+  /** 잠금 중이면 프리셋 값을 다시 덮는다. AI 동작, 복원, 안전 고침이 잠금을 깨지 않게 */
+  const enforce = (s: SceneState): SceneState => (lockPreset ? applyPreset(s, lockPreset.values) : s)
 
   // 저장된 자산이 사라졌으면(삭제한 AI 아이콘이나 가져온 파일) 첫 캐릭터로 돌린다
   useEffect(() => {
@@ -234,6 +268,8 @@ function Workbench() {
   const viewItem = items.find((i) => i.id === viewState.assetId)
   const urlFor = (it: Item | undefined) => (it ? (locals.find((l) => l.id === it.id)?.url ?? urlOf(it, state)) : undefined)
   const url = urlFor(viewItem)
+  const cur = useRef({ state, url, override: false })
+  cur.current = { state, url, override: !!override }
   /** 캐릭터(가져온 파일 포함)만 재질 결을 런타임으로 바꾼다. 아이콘은 결별 파일 */
   const charFinish = viewItem && (viewItem.kind === 'character' || viewItem.local) ? state.charFinish : null
   const flash = (msg: string) => {
@@ -261,6 +297,7 @@ function Workbench() {
         await waitLoaded(url)
         await rafs(3)
         download(await handleRef.current!.exportPng(px), name)
+        recordRef.current('manual', t('ver.l.export'), cur.current.state)
         flash(t('w3.saved', { name, px }))
       } catch (e) {
         flash(e instanceof Error ? e.message : String(e))
@@ -276,8 +313,10 @@ function Workbench() {
   const onApply = (actions: Action[]) => {
     lightUp(actionTargets(actions))
     const r = applyActions(state, actions)
-    commit(() => r.state)
-    if (r.exports.length) setPending({ sizes: r.exports, name: exportFileName(r.state.assetId, r.state.rotation) })
+    const next = enforce(r.state)
+    commit(() => next)
+    recordRef.current('ai', actions.length ? `${describeAction(actions[0])}${actions.length > 1 ? ` +${actions.length - 1}` : ''}` : 'AI', next, state)
+    if (r.exports.length) setPending({ sizes: r.exports, name: exportFileName(next.assetId, next.rotation) })
   }
   useEffect(() => {
     if (!pending || !url) return
@@ -290,7 +329,8 @@ function Workbench() {
 
   // 일괄: 고른 3D 파일 x 고른 각도를 차례로 띄워 찍어 zip 으로 묶는다. 장면 기록에는 남지 않는다
   const targets = items.filter((i) => (checked.length ? checked : [state.assetId]).includes(i.id))
-  const rotations = PRESETS.filter((p) => angles.includes(p.id))
+  // 세트 잠금 중에는 프리셋 각도 하나만 쓴다(세트의 모든 아이콘이 같은 각도)
+  const rotations = lockPreset ? [{ id: 'front' as PresetId, rotation: lockPreset.values.rotation }] : PRESETS.filter((p) => angles.includes(p.id))
   const total = targets.length * rotations.length
   const runBatch = async (): Promise<boolean> => {
     if (!total) return false
@@ -312,6 +352,7 @@ function Workbench() {
       const name = `pinch-${t('w3.zipCount', { n: total })}-${size}px.zip`
       download(new Blob([zipSync(files, { level: 0 }) as BlobPart], { type: 'application/zip' }), name)
       flash(t('w3.savedName', { name }))
+      recordRef.current('manual', t('ver.l.zip'), cur.current.state)
       return true
     } catch (e) {
       flash(e instanceof Error ? e.message : String(e))
@@ -460,6 +501,176 @@ function Workbench() {
   const removeRef = useRef(removeItem)
   removeRef.current = removeItem
 
+  // 버전과 보관한 장면(IndexedDB). 목록의 정본은 ref, 화면 상태는 그 복사
+  const snapsRef = useRef<Snap[]>([])
+  const put = (list: Snap[]) => {
+    snapsRef.current = list
+    setSnaps(list)
+  }
+  useEffect(() => {
+    snapsRef.current = snaps
+  }, [snaps])
+  const snapChain = useRef(Promise.resolve())
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  const sameScene = (a: SceneState, b: SceneState) => JSON.stringify(a) === JSON.stringify(b)
+  /** 버전의 썸네일. 그 장면이 화면에 그려진 뒤에 찍고, 그 사이 장면이 바뀌면 포기 */
+  const shootSnap = (snap: Snap) => {
+    snapChain.current = snapChain.current.then(async () => {
+      try {
+        for (let i = 0; i < 40 && (cur.current.override || !sameScene(cur.current.state, snap.state)); i++) await sleep(100)
+        if (cur.current.override || !cur.current.url || !sameScene(cur.current.state, snap.state)) return
+        await waitLoaded(cur.current.url)
+        await rafs(3)
+        if (!sameScene(cur.current.state, snap.state)) return
+        const thumb = await toDataUrl(await handleRef.current!.exportPng(128))
+        const next = { ...snap, thumb }
+        put(snapsRef.current.map((x) => (x.id === snap.id ? next : x)))
+        void saveSnap(next)
+      } catch {
+        /* 썸네일이 없어도 버전은 남는다 */
+      }
+    })
+  }
+  const record = (source: SnapSource, label: string, st: SceneState, before?: SceneState) => {
+    const snap: Snap = { id: `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`, type: 'version', source, name: label, label, at: Date.now(), state: st, before, thumb: null }
+    const r = addVersion(snapsRef.current, snap)
+    if (r.list === snapsRef.current) return
+    put(r.list)
+    void saveSnap(snap)
+    for (const d of r.dropped) void removeSnap(d.id)
+    shootSnap(snap)
+  }
+  const recordRef = useRef(record)
+  recordRef.current = record
+  const restoreState = (st: SceneState, label: string) => {
+    if (!items.some((i) => i.id === st.assetId)) return flash(t('lib.sceneGone'))
+    commit(() => enforce(st))
+    flash(t('ver.restored', { name: label }))
+  }
+  const aiVer = lastAi(snaps)
+  const undoAi = () => {
+    if (!aiVer?.before) return
+    if (!items.some((i) => i.id === aiVer.before!.assetId)) return flash(t('lib.sceneGone'))
+    commit(() => enforce(aiVer.before!))
+    flash(t('ver.undoneAi'))
+  }
+  const saveScene = async () => {
+    if (!asset || !url) return
+    let thumb: string | null = null
+    try {
+      await waitLoaded(url)
+      await rafs(2)
+      thumb = await toDataUrl(await handleRef.current!.exportPng(160))
+    } catch {
+      /* 썸네일 없이 저장 */
+    }
+    const at = Date.now()
+    const name = `${asset.name} ${new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+    const snap: Snap = { id: `s-${at.toString(36)}`, type: 'scene', source: 'scene', name, label: name, at, state, thumb }
+    const old = scenesOf(snapsRef.current).slice(MAX_SCENES - 1)
+    for (const o of old) void removeSnap(o.id)
+    put([...snapsRef.current.filter((x) => !old.includes(x)), snap])
+    void saveSnap(snap)
+    flash(t('lib.sceneSaved', { name }))
+  }
+
+  // 보관함: AI 아이콘, 보관한 후보, 저장한 장면
+  useEffect(() => {
+    if (!lib) return
+    void listCandidates().then(setBatches)
+    void generatedDates().then(setDates)
+  }, [lib, assets.length])
+  useEffect(() => {
+    try {
+      localStorage.setItem(NAMES_KEY, JSON.stringify(names))
+    } catch {
+      /* 저장소 막힘 */
+    }
+  }, [names])
+  const libItems: LibItem[] = useMemo(() => {
+    const out: LibItem[] = []
+    for (const i of items) if (i.generated) out.push({ key: `icon:${i.id}`, kind: 'icon', name: i.name, thumb: i.thumb, finishes: Object.keys(i.files), at: dates[i.id] ?? null })
+    for (const b of batches)
+      b.candidates.forEach((c, k) => {
+        if (b.picked !== k) out.push({ key: `cand:${b.id}:${k}`, kind: 'candidate', name: names[`cand:${b.id}:${k}`] ?? c.name, thumb: c.sheet, finishes: ['clay'], at: b.createdAt })
+      })
+    for (const sn of scenesOf(snaps)) {
+      const a = items.find((i) => i.id === sn.state.assetId)
+      out.push({ key: `scene:${sn.id}`, kind: 'scene', name: sn.name, thumb: sn.thumb, finishes: [finishOf(sn.state, !!a && (a.kind === 'character' || !!a.local))], at: sn.at })
+    }
+    return out
+  }, [items, batches, snaps, dates, names])
+  const libActive = state.assetId.startsWith('cand-') ? `cand:${state.assetId.slice(5).replace('-', ':')}` : `icon:${state.assetId}`
+  const openLib = (it: LibItem) => {
+    if (it.kind === 'icon') return onChange({ assetId: it.key.slice(5) })
+    if (it.kind === 'scene') {
+      const sn = snapsRef.current.find((x) => `scene:${x.id}` === it.key)
+      return sn ? restoreState(sn.state, sn.name) : undefined
+    }
+    const [, bid, idx] = it.key.split(':')
+    const c = batches.find((b) => b.id === bid)?.candidates[Number(idx)]
+    if (!c) return
+    const a: Asset = { id: `cand-${bid}-${idx}`, name: c.name, kind: 'icon', files: { clay: c.glb }, thumb: c.sheet }
+    setAssets((l) => (l.some((x) => x.id === a.id) ? l : [...l, a]))
+    onChange({ assetId: a.id })
+  }
+  const renameLib = (it: LibItem, raw: string) => {
+    const name = cleanName(raw, it.name)
+    if (name === it.name) return
+    if (it.kind !== 'scene') return setNames((m) => ({ ...m, [it.key]: name }))
+    const sn = snapsRef.current.find((x) => `scene:${x.id}` === it.key)
+    if (!sn) return
+    const next = { ...sn, name, label: name }
+    put(snapsRef.current.map((x) => (x.id === sn.id ? next : x)))
+    void saveSnap(next)
+  }
+  const deleteLib = async (it: LibItem) => {
+    try {
+      if (it.kind === 'scene') {
+        const id = it.key.slice(6)
+        put(snapsRef.current.filter((x) => x.id !== id))
+        await removeSnap(id)
+      } else if (it.kind === 'icon') {
+        const x = items.find((i) => i.id === it.key.slice(5))
+        if (x) await removeItem(x)
+      } else {
+        const [, bid, idx] = it.key.split(':')
+        await deleteCandidate(bid, Number(idx))
+        setAssets((l) => l.filter((a) => !a.id.startsWith(`cand-${bid}-`)))
+        setNames((m) => Object.fromEntries(Object.entries(m).filter(([k]) => !k.startsWith(`cand:${bid}:`))))
+        if (state.assetId.startsWith(`cand-${bid}-`)) onChange({ assetId: DEFAULT_STATE.assetId })
+        setBatches(await listCandidates())
+      }
+    } catch (e) {
+      flash(t('p.delFail', { why: e instanceof Error ? e.message : String(e) }))
+    }
+  }
+
+  // 세트 잠금: 프리셋은 이 기기(localStorage)에 여럿 둘 수 있다
+  useEffect(() => {
+    try {
+      localStorage.setItem(PRESETS_KEY, JSON.stringify(pre))
+    } catch {
+      /* 저장소 막힘 */
+    }
+  }, [pre])
+  const savePreset = (name: string) => {
+    if (pre.list.length >= MAX_PRESETS) return
+    const p = makePreset(`ps-${Date.now().toString(36)}`, name.trim() || t('set.new', { n: pre.list.length + 1 }), state)
+    setPre({ ...pre, list: [...pre.list, p], active: p.id, locked: false })
+  }
+  const updatePreset = () => setPre({ ...pre, list: pre.list.map((p) => (p.id === pre.active ? makePreset(p.id, p.name, state) : p)) })
+  const setLock = (on: boolean) => {
+    const p = pre.list.find((x) => x.id === pre.active)
+    if (!p) return flash(t('set.pickFirst'))
+    if (on) {
+      const next = applyPreset(state, p.values)
+      commit(() => next)
+      record('manual', t('ver.l.lock'), next, state)
+    }
+    setPre({ ...pre, locked: on })
+  }
+
   const pick = (it: Item, multi: boolean) => {
     // 고른 것이 없을 때 첫 ⌘ 클릭은 지금 보는 자산을 함께 고른 것으로 본다
     if (multi) return setChecked((c) => ((c.length ? c : [state.assetId]).includes(it.id) ? (c.length ? c : [state.assetId]).filter((x) => x !== it.id) : [...(c.length ? c : [state.assetId]), it.id]))
@@ -492,7 +703,8 @@ function Workbench() {
   const isChar = !!asset && (asset.kind === 'character' || !!asset.local)
   const hasFinishes = !!asset?.files.gloss
   const fix = () => {
-    commit(() => fixPlan.state)
+    commit(() => enforce(fixPlan.state))
+    record('manual', t('ver.l.fix'), enforce(fixPlan.state), state)
     setSize(fixPlan.size as ExportSize)
   }
   const fire = async () => {
@@ -528,13 +740,17 @@ function Workbench() {
         }}
       />
       <span className="k3-hint">{t('w3.batchHint')}</span>
-      <div className="k3-seg is-multi" role="group" aria-label={t('w3.batchAngles')}>
-        {PRESETS.map((p) => (
-          <button key={p.id} type="button" aria-pressed={angles.includes(p.id)} className={angles.includes(p.id) ? 'is-on' : ''} onClick={() => toggleAngle(p.id)}>
-            {p.label}
-          </button>
-        ))}
-      </div>
+      {lockPreset ? (
+        <span className="k3-hint" data-testid="batch-locked">{t('set.batchLocked')}</span>
+      ) : (
+        <div className="k3-seg is-multi" role="group" aria-label={t('w3.batchAngles')}>
+          {PRESETS.map((p) => (
+            <button key={p.id} type="button" aria-pressed={angles.includes(p.id)} className={angles.includes(p.id) ? 'is-on' : ''} onClick={() => toggleAngle(p.id)}>
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
       <span className="k3-hint">{t('w3.batchSum', { f: targets.length, a: rotations.length, n: total, size })}</span>
       {progress && (
         <div className="k3-progress" role="progressbar" aria-valuemin={0} aria-valuemax={progress.total} aria-valuenow={progress.done} data-testid="batch-progress">
@@ -603,19 +819,27 @@ function Workbench() {
       <div className="k-main">
         <aside className="k-left" data-ai-target="asset">
           <Panel title={t('w3.assets')} icon="shapes" className="k3-assets" right={<span className="k-chip"><Icon name="link" size="xs" />{t('p.thisDevice')}</span>}>
-            <label className="k3-search">
-              <Icon name="search" />
-              <input type="search" placeholder={t('w3.findAsset')} aria-label={t('w3.findAsset')} value={query} onChange={(e) => setQuery(e.target.value)} />
-            </label>
+            {!lib && (
+              <label className="k3-search">
+                <Icon name="search" />
+                <input type="search" placeholder={t('w3.findAsset')} aria-label={t('w3.findAsset')} value={query} onChange={(e) => setQuery(e.target.value)} />
+              </label>
+            )}
             <div className="k3-kinds k-seg" role="tablist" aria-label={t('w3.assetKind')}>
               {(['character', 'icon'] as const).map((k) => (
-                <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'is-on' : ''} onClick={() => setKind(k)}>
+                <button key={k} type="button" role="tab" aria-selected={!lib && kind === k} className={!lib && kind === k ? 'is-on' : ''} onClick={() => (setLib(false), setKind(k))}>
                   {k === 'character' ? t('w3.character') : t('w3.icon3d')}
                   <b className="k-m">{count(k)}</b>
                 </button>
               ))}
+              <button type="button" role="tab" aria-selected={lib} className={lib ? 'is-on' : ''} onClick={() => setLib(true)} data-testid="tab-lib">
+                {t('lib.tab')}
+                <b className="k-m">{libItems.length}</b>
+              </button>
             </div>
-            {shown.length === 0 ? (
+            {lib ? (
+              <LibraryPane items={libItems} activeKey={libActive} offline={bridge === null} onOpen={openLib} onRename={renameLib} onDelete={(i) => void deleteLib(i)} onSave={() => void saveScene()} canSave={!!asset && !!url} />
+            ) : shown.length === 0 ? (
               <div className="k3-aempty">
                 <b>{items.some((i) => i.kind === kind) ? t('w3.noMatch') : kind === 'character' ? t('w3.noChar') : t('w3.noIcon')}</b>
                 <p>{t('p.emptyHint')}</p>
@@ -775,6 +999,15 @@ function Workbench() {
             <button type="button" className="t" aria-label={t('w3.redo')} title={`${t('w3.redo')} (⌘⇧Z)`} disabled={!canRedo} onClick={redo} data-testid="redo">
               <Icon name="redo" />
             </button>
+            <button type="button" className="t k-m" title={t('ver.undoAi')} aria-label={t('ver.undoAi')} disabled={!aiVer} onClick={undoAi} data-testid="undo-ai">
+              AI
+              <Icon name="undo" />
+            </button>
+            {locked && (
+              <span className="t k3-vtool-lock" title={t('set.locked')} data-testid="lock-indicator">
+                <Icon name="lock" />
+              </span>
+            )}
             <i className="k-psep" />
             <button type="button" className={`t ${inspect.shape ? 'is-on' : ''}`} aria-pressed={inspect.shape} title={t('p.insTip')} onClick={() => setInspect((i) => ({ ...i, shape: !i.shape }))} data-testid="ins-shape">
               {t('p.insShape')}
@@ -811,6 +1044,7 @@ function Workbench() {
                   ['props', t('w3.props'), undefined],
                   ['check', t('w3.check'), asset ? open.length : undefined],
                   ['ai', 'AI', undefined],
+                  ['ver', t('ver.tab'), undefined],
                 ] as const
               ).map(([v, label, n]) => (
                 <button key={v} type="button" role="tab" aria-selected={tab === v} className={tab === v ? 'is-on' : ''} onClick={() => setTab(v)} data-testid={`tab-${v}`}>
@@ -823,6 +1057,8 @@ function Workbench() {
         >
           {tab === 'props' && (
             <div className="k-rbody k3-body">
+              <SetLock store={pre} onPick={(id) => setPre({ ...pre, active: id, locked: false })} onSave={savePreset} onUpdate={updatePreset} onLock={setLock} onDelete={() => setPre({ ...pre, list: pre.list.filter((p) => p.id !== pre.active), active: null, locked: false })} />
+              <fieldset className="k3-lockset" disabled={locked} data-testid="lockset">
               <Sec title={t('w3.angle')} target="angle">
                 <div className="k3-row3">
                   <Num label="Y" value={r.y} min={-180} max={180} onChange={(v) => setRot('y', v)} />
@@ -890,6 +1126,7 @@ function Workbench() {
                   </div>
                 </Sec>
               )}
+              </fieldset>
               {isChar && faces.length > 1 && (
                 <Sec title={t('w3.face')}>
                   <div className="k3-seg is-wrap" role="group" aria-label={t('w3.face')}>
@@ -977,7 +1214,12 @@ function Workbench() {
               />
             </div>
           )}
-          {tab !== 'ai' && (
+          {tab === 'ver' && (
+            <div className="k-rbody k3-body">
+              <VersionsPane versions={versionsOf(snaps)} onRestore={(v, w) => restoreState(w === 'before' && v.before ? v.before : v.state, v.label)} onUndoAi={undoAi} canUndoAi={!!aiVer} />
+            </div>
+          )}
+          {tab !== 'ai' && tab !== 'ver' && (
             <div className="k-rfoot">
               {asset && open.length > 0 ? (
                 <>
