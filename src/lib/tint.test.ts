@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hexToHsl, hslToHex, planTint } from './tint.ts'
+import { hexToHsl, hslToHex, planTint, retintVertex } from './tint.ts'
 
 describe('planTint', () => {
   it('주색이 고른 색이 되고 같은 계열은 명암 차이를 지킨다', () => {
@@ -50,5 +50,26 @@ describe('planTint', () => {
 
   it('hsl 왕복', () => {
     for (const h of ['#e2677f', '#2b6cff', '#62b58b', '#000000', '#ffffff']) expect(hslToHex(hexToHsl(h))).toBe(h)
+  })
+
+  it('꼭짓점 색 그라데이션도 주색을 따라가고 명암 차이는 지킨다', () => {
+    // 풍선 결: 아래 진한 분홍(deep) -> 위 연한 분홍(soft). 대표색은 평균
+    const deep = '#d883c2'
+    const soft = '#f0c0e2'
+    const mean = '#e4a2d2'
+    const plan = planTint([{ key: 'balloon', hex: mean, weight: 10, name: 'grad-secondary' }], '#2b6cff')
+    const to = plan.get('balloon')!
+    expect(to).toBe('#2b6cff')
+    expect(retintVertex(mean, mean, to)).toBe('#2b6cff')
+    const d = hexToHsl(retintVertex(deep, mean, to))
+    const s = hexToHsl(retintVertex(soft, mean, to))
+    expect(Math.abs(d.h - hexToHsl(to).h)).toBeLessThan(12)
+    expect(Math.abs(s.h - hexToHsl(to).h)).toBeLessThan(12)
+    expect(d.l).toBeLessThan(s.l)
+  })
+
+  it('꼭짓점 색 중 흰색, 회색, 다른 계열은 그대로 둔다', () => {
+    const from = '#e4a2d2'
+    for (const keep of ['#ffffff', '#c4c4c4', '#53bd83']) expect(retintVertex(keep, from, '#2b6cff')).toBe(keep)
   })
 })

@@ -3,11 +3,11 @@ import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type 
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
 import { availableFaces, faceVisibility, type FaceId } from '../lib/face.ts'
-import { ACESFilmicToneMapping, AnimationMixer, Box3, CanvasTexture, Color, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, NoToneMapping, type PerspectiveCamera as Cam, SRGBColorSpace } from 'three'
+import { ACESFilmicToneMapping, AnimationMixer, Box3, CanvasTexture, Color, LinearSRGBColorSpace, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type BufferAttribute, type Material, type Mesh, type MeshStandardMaterial, NoToneMapping, type PerspectiveCamera as Cam, SRGBColorSpace } from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { dragPan, dragRotation } from '../lib/gizmo.ts'
-import { planTint, type TintMaterial } from '../lib/tint.ts'
+import { planTint, retintVertex, type TintMaterial } from '../lib/tint.ts'
 import { TONE, WEB_LIGHTS } from '../lib/render-config.ts'
 import { LIMITS, clamp, type CharFinish, type LightId, type SceneState } from '../lib/scene.ts'
 
@@ -49,7 +49,22 @@ function surfaceArea(mesh: Mesh, start = 0, count = Infinity): number {
   return sum
 }
 
-/** 파일에 든 재질의 색, 겉넓이, 이름. 주색 고르기에 쓴다 */
+/** 꼭짓점 색(COLOR_0)을 쓰는 재질인가. 풍선 결 아이콘처럼 색이 재질이 아니라 꼭짓점에 든 것 */
+const vertexColorOf = (mesh: Mesh, m: Material): BufferAttribute | undefined => ((m as MeshStandardMaterial).vertexColors ? ((mesh.userData.origGeometry ?? mesh.geometry).getAttribute('color') as BufferAttribute | undefined) : undefined)
+
+/** 꼭짓점 색 평균과 재질 색을 곱한 대표색(sRGB). 곱은 선형 색에서 한다 */
+function meanVertexHex(attr: BufferAttribute, base: Color): string {
+  let r = 0, g = 0, b = 0
+  for (let i = 0; i < attr.count; i++) {
+    r += attr.getX(i)
+    g += attr.getY(i)
+    b += attr.getZ(i)
+  }
+  const n = Math.max(1, attr.count)
+  return `#${new Color().setRGB((r / n) * base.r, (g / n) * base.g, (b / n) * base.b, LinearSRGBColorSpace).getHexString(SRGBColorSpace)}`
+}
+
+/** 파일에 든 재질의 색, 겉넓이, 이름. 주색 고르기에 쓴다. 꼭짓점 색 재질은 꼭짓점 색 평균을 색으로 본다 */
 function originalMaterials(root: Object3D): TintMaterial[] {
   const byId = new Map<string, TintMaterial>()
   root.traverse((o) => {
@@ -62,20 +77,43 @@ function originalMaterials(root: Object3D): TintMaterial[] {
       if (!c) return
       const group = Array.isArray(orig) ? mesh.geometry.groups.filter((g) => g.materialIndex === i).reduce((n, g) => n + surfaceArea(mesh, g.start, g.count), 0) : surfaceArea(mesh)
       const prev = byId.get(m.uuid)
+      const vc = vertexColorOf(mesh, m)
       if (prev) prev.weight += group
-      else byId.set(m.uuid, { key: m.uuid, hex: `#${c.getHexString(SRGBColorSpace)}`, weight: group, name: m.name || mesh.name })
+      else byId.set(m.uuid, { key: m.uuid, hex: vc ? meanVertexHex(vc, c) : `#${c.getHexString(SRGBColorSpace)}`, weight: group, name: m.name || mesh.name })
     })
   })
   return [...byId.values()]
 }
 
 function applyLook(root: Object3D, finish: CharFinish, tint: string) {
-  const plan = tint ? planTint(originalMaterials(root), tint) : new Map<string, string>()
+  const mats = originalMaterials(root)
+  const plan = tint ? planTint(mats, tint) : new Map<string, string>()
+  const meanOf = new Map(mats.map((m) => [m.key, m.hex]))
   root.traverse((o) => {
     const mesh = o as Mesh
     if (!mesh.isMesh) return
     mesh.userData.origMaterial ??= mesh.material
+    mesh.userData.origGeometry ??= mesh.geometry
     const orig = mesh.userData.origMaterial as Material | Material[]
+    // 꼭짓점 색 재질은 재질 색이 아니라 꼭짓점 색을 옮긴다. 색을 옮긴 복제 지오메트리를 쓰고, 안 옮기면 원본으로 돌린다
+    mesh.geometry = mesh.userData.origGeometry as Mesh['geometry']
+    for (const m of Array.isArray(orig) ? orig : [orig]) {
+      const to = plan.get(m.uuid)
+      const attr = to ? vertexColorOf(mesh, m) : undefined
+      if (!to || !attr) continue
+      const geo = (mesh.userData.origGeometry as Mesh['geometry']).clone()
+      const out = geo.getAttribute('color') as BufferAttribute
+      const from = meanOf.get(m.uuid)!
+      const c = new Color()
+      for (let i = 0; i < out.count; i++) {
+        c.setRGB(out.getX(i), out.getY(i), out.getZ(i), LinearSRGBColorSpace)
+        c.setStyle(retintVertex(`#${c.getHexString(SRGBColorSpace)}`, from, to), SRGBColorSpace)
+        out.setXYZ(i, c.r, c.g, c.b)
+      }
+      out.needsUpdate = true
+      mesh.geometry = geo
+      break
+    }
     if (finish === 'original' && plan.size === 0) {
       mesh.material = orig
       return
@@ -89,7 +127,7 @@ function applyLook(root: Object3D, finish: CharFinish, tint: string) {
         out = new MeshPhysicalMaterial({ color: src.color, map: src.map, vertexColors: src.vertexColors, side: src.side, roughness: f.roughness, metalness: 0, clearcoat: f.clearcoat, transmission: f.transmission, thickness: 0.4, ior: 1.45 })
       }
       const hex = plan.get(m.uuid)
-      if (hex) (out as MeshStandardMaterial).color = new Color().setStyle(hex, SRGBColorSpace)
+      if (hex && !vertexColorOf(mesh, m)) (out as MeshStandardMaterial).color = new Color().setStyle(hex, SRGBColorSpace)
       return out
     }
     mesh.material = Array.isArray(orig) ? orig.map(convert) : convert(orig)

@@ -53,12 +53,25 @@ export function planTint(mats: TintMaterial[], tint: string): Map<string, string
   const top = cands.map((c) => ({ c, f: family(c.hsl.h) })).reduce((a, b) => (b.f > a.f || (b.f === a.f && b.c.weight > a.c.weight) ? b : a)).c
   const main = cands.filter((c) => hueGap(c.hsl.h, top.hsl.h) <= FAMILY_DEG).reduce((a, b) => (b.weight > a.weight ? b : a)).hsl
   const t = hexToHsl(tint)
-  const dh = t.h - main.h
-  const sRatio = main.s > 0 ? t.s / main.s : 1
-  const dl = t.l - main.l
   for (const m of cands) {
     if (hueGap(m.hsl.h, main.h) > FAMILY_DEG) continue
-    out.set(m.key, hslToHex({ h: (m.hsl.h + dh + 360) % 360, s: clamp01(m.hsl.s * sRatio), l: clamp01(m.hsl.l + dl) }))
+    out.set(m.key, hslToHex(shiftHsl(m.hsl, main, t)))
   }
   return out
+}
+
+/** 주색 main 이 t 로 옮겨 가는 만큼 c 를 옮긴다(색상각 차, 채도 비, 명도 차) */
+function shiftHsl(c: Hsl, main: Hsl, t: Hsl): Hsl {
+  return { h: (c.h + (t.h - main.h) + 360) % 360, s: clamp01(c.s * (main.s > 0 ? t.s / main.s : 1)), l: clamp01(c.l + (t.l - main.l)) }
+}
+
+/**
+ * 꼭짓점 색(풍선 결의 그라데이션 같은 것) 하나를 옮긴다. from 은 그 재질의 대표색(꼭짓점 색 평균), to 는 planTint 가 정한 새 대표색.
+ * 재질 하나와 같은 규칙: 같은 계열이고 채도가 있는 꼭짓점만 from -> to 가 옮겨 가는 만큼 따라가고, 흰색, 회색, 다른 계열은 그대로 둔다.
+ */
+export function retintVertex(hex: string, from: string, to: string): string {
+  const c = hexToHsl(hex)
+  const f = hexToHsl(from)
+  if (!colored(c) || hueGap(c.h, f.h) > FAMILY_DEG) return hex
+  return hslToHex(shiftHsl(c, f, hexToHsl(to)))
 }
