@@ -1,7 +1,7 @@
 // 로컬 브리지. 화면(5173)이 부르면 claude -p / codex exec 를 띄우고, 새 아이콘은 Blender 헤드리스로 만든다.
 // 실행: pnpm bridge   (기본 포트 8787, 이 PC 안에서만 받는다)
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENTS, askAgent, isInstalled, run, type AgentId } from "./agents.ts";
@@ -10,10 +10,12 @@ import { extractJson } from "../src/lib/actions.ts";
 import { checkQuality, validateIcon } from "../src/lib/dsl.ts";
 import { readGenerated, removeGenerated } from "./generated.ts";
 import type { SceneState } from "../src/lib/scene.ts";
+import { CONVERTED, defaultInbox, ensureInbox, pendingBlends, resolveInside, safeName, scanInbox, shortPath } from "./inbox.ts";
 
 const PORT = Number(process.env.BRIDGE_PORT ?? 8787);
 const HARNESS = process.env.HARNESS ?? join(homedir(), "Works_jiyu/lab/ai-design-harness");
 const BLENDER = process.env.BLENDER ?? "/opt/homebrew/bin/blender";
+const INBOX = resolve(defaultInbox());
 const root = resolve(import.meta.dirname, "..");
 const genDir = join(root, "public/models/generated");
 const genIndex = join(genDir, "index.json");
@@ -102,6 +104,32 @@ async function iconJob(body: { agent: AgentId; prompt: string; existingIds: stri
   return { asset: entry, colorNote, notes };
 }
 
+// Blender 폴더: .blend 가 새로 생기거나 바뀌면 헤드리스 Blender 로 .glb 로 내보낸다(한 번에 하나).
+const converting = new Set<string>();
+const convertErrors = new Map<string, string>();
+const failedAt = new Map<string, number>();
+async function convertLoop() {
+  try {
+    ensureInbox(INBOX);
+    for (const b of pendingBlends(INBOX)) {
+      if (converting.has(b.name) || (failedAt.get(b.name) ?? 0) >= b.mtime) continue;
+      converting.add(b.name);
+      const out = resolveInside(INBOX, CONVERTED, `${b.name}.glb`);
+      const r = await run(BLENDER, ["-b", b.path, "--python", join(root, "scripts/blend_to_glb.py"), "--", out], { timeoutMs: 240_000 });
+      converting.delete(b.name);
+      if (r.code === 0 && r.stdout.includes("PINCHEXPORT")) convertErrors.delete(b.name);
+      else {
+        failedAt.set(b.name, b.mtime);
+        convertErrors.set(b.name, (r.stderr || r.stdout).trim().slice(-300));
+      }
+    }
+  } catch (e) {
+    console.log("Blender 폴더 오류", e instanceof Error ? e.message : String(e));
+  }
+  setTimeout(() => void convertLoop(), 1000);
+}
+void convertLoop();
+
 function send(res: ServerResponse, code: number, body: unknown) {
   res.writeHead(code, { "content-type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
@@ -134,6 +162,18 @@ createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/health") {
       const [claude, codex] = await Promise.all([isInstalled("claude"), isInstalled("codex")]);
       return send(res, 200, { ok: true, agents: { claude, codex }, blender: existsSync(BLENDER), harness: existsSync(join(HARNESS, "tools/clay/blender/clay_build.py")) });
+    }
+    if (req.method === "GET" && url.pathname === "/api/inbox") {
+      ensureInbox(INBOX);
+      return send(res, 200, { dir: INBOX, shown: shortPath(INBOX), files: scanInbox(INBOX), converting: [...converting], errors: Object.fromEntries(convertErrors), blender: existsSync(BLENDER) });
+    }
+    if (req.method === "GET" && url.pathname === "/api/inbox/file") {
+      const name = url.searchParams.get("name") ?? "";
+      const hit = safeName(name) ? scanInbox(INBOX).find((f) => f.name === name) : undefined;
+      if (!hit) return send(res, 404, { error: "폴더에 없는 파일이에요" });
+      const path = resolveInside(INBOX, ...(hit.from === "blend" ? [CONVERTED] : []), `${name}.glb`);
+      res.writeHead(200, { "content-type": "model/gltf-binary", "cache-control": "no-store" });
+      return void res.end(readFileSync(path));
     }
     if (req.method === "GET" && url.pathname.startsWith("/api/jobs/")) {
       const job = jobs.get(url.pathname.slice("/api/jobs/".length));
