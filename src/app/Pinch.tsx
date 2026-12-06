@@ -15,7 +15,7 @@ import { groupKeyOf } from '../lib/history.ts'
 import { BACKGROUND_SWATCHES, TINT_SWATCHES } from '../lib/palette.ts'
 import { availablePoses } from '../lib/poses.ts'
 import { DEFAULT_FACE_ID, FACES, type FaceId } from '../lib/face.ts'
-import { CHAR_FINISHES, DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, hqFileName, matchPreset, readState, wrapDegrees, type ExportSize, type PresetId, type SceneState } from '../lib/scene.ts'
+import { CHAR_FINISHES, DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, hqFileName, matchPreset, readState, wrapDegrees, type CharFinish, type ExportSize, type PresetId, type SceneState } from '../lib/scene.ts'
 import './theme.css'
 import './kit.css'
 import './wk.css'
@@ -115,8 +115,12 @@ const toItem = (a: Asset): Item => ({ id: a.id, name: a.name, kind: a.kind, file
 /** 지금 결에 맞는 파일 주소. 아이콘은 결별 파일, 나머지는 clay 하나 */
 const urlOf = (it: Item | undefined, s: SceneState) => (it ? (it.files[s.finish] ?? it.files.clay) : undefined)
 
-/** 썸네일 촬영용(?thumb=<id>): 장식 없이 모델만 투명 배경에 그린다. scripts/make-thumbs.ts 가 쓴다 */
+/** 썸네일 촬영용(?thumb=<id>[&finish=gloss|glass][&size=360]): 장식 없이 모델만 투명 배경에 그린다. scripts/make-thumbs.ts 가 쓴다 */
 function ThumbShot({ id }: { id: string }) {
+  const q = new URLSearchParams(location.search)
+  const qf = q.get('finish')
+  const want: CharFinish | null = qf === 'clay' || qf === 'gloss' || qf === 'glass' ? qf : null
+  const size = Math.min(1024, Math.max(64, Number(q.get('size')) || 256))
   const [assets, setAssets] = useState<Asset[]>([])
   const handleRef = useRef<ViewportHandle | null>(null)
   const loadedRef = useRef('')
@@ -126,8 +130,8 @@ function ThumbShot({ id }: { id: string }) {
   const a = assets.find((x) => x.id === id)
   const state: SceneState = { ...DEFAULT_STATE, assetId: id, rotation: { x: 6, y: 30, z: 0 }, distance: 5.2, shadow: 0 }
   return (
-    <div className="k-w3" style={{ width: 256, height: 256, position: 'fixed', top: 0, left: 0 }} data-thumb-ready={a ? '1' : '0'}>
-      <Viewport3d bare state={state} url={a ? (a.files.clay ?? undefined) : undefined} finish={a?.kind === 'character' ? 'original' : null} handleRef={handleRef} loadedRef={loadedRef} onChange={() => undefined} anim={NO_ANIM} onClips={() => undefined} onFaces={() => undefined} onAnimTime={() => undefined} onLoadError={() => undefined} />
+    <div className="k-w3" style={{ width: size, height: size, position: 'fixed', top: 0, left: 0 }} data-thumb-ready={a ? '1' : '0'}>
+      <Viewport3d bare state={state} url={a ? (a.files.clay ?? undefined) : undefined} finish={want ?? (a?.kind === 'character' ? 'original' : null)} handleRef={handleRef} loadedRef={loadedRef} onChange={() => undefined} anim={NO_ANIM} onClips={() => undefined} onFaces={() => undefined} onAnimTime={() => undefined} onLoadError={() => undefined} />
     </div>
   )
 }
