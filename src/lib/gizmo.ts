@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { t } from '../i18n/index.ts'
 // 보기 기즈모의 순수 계산. 카메라가 아니라 모델 각도를 바꾸는 장면에 맞춘다.
 import { LIMITS, clamp, wrapDegrees, type Pan, type Rotation, type SceneState } from './scene.ts'
 

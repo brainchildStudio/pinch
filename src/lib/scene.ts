@@ -1,4 +1,4 @@
-import { t } from "../i18n";
+import { t } from "../i18n/index.ts";
 // 장면 상태와 그 한계값. 화면, AI 동작, 내보내기가 모두 이 모양을 쓴다.
 
 export type Rotation = { x: number; y: number; z: number };

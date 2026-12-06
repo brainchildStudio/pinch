@@ -1,5 +1,5 @@
 // 3D 작업대의 점검 규칙. 화면 작업대의 점수·어긋남과 같은 자리에 쓴다.
-import { t } from '../i18n'
+import { t } from '../i18n/index.ts'
 import { DEFAULT_STATE, PRESETS, matchPreset, type ExportSize, type SceneState } from './scene.ts'
 
 export type CheckSev = 'ok' | 'warn' | 'err'

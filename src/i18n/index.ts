@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { en } from './en'
-import { ko } from './ko'
+import { en } from './en.ts'
+import { ko } from './ko.ts'
 
 export type Lang = 'en' | 'ko'
 export type Key = keyof typeof ko

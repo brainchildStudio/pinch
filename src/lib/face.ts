@@ -1,4 +1,4 @@
-import { t } from '../i18n'
+import { t } from '../i18n/index.ts'
 // 마스코트 glb(멘치·호치·단디)는 표정 부품(Eyes*, Mouth*, Brows)이 한 파일에 다 들어 있고
 // 앱이 그중 몇 개만 켜서 쓴다. 다 켜 두면 얼굴이 겹쳐 보이므로 고른 표정의 부품만 남긴다.
 export const FACE_PART = /^(Eyes|Mouth|Brows)/

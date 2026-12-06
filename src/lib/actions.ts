@@ -1,5 +1,5 @@
 // AI 가 돌려주는 장면 동작. 에이전트 출력(글)에서 JSON 을 꺼내고, 검증하고, 상태에 적용한다. 순수 함수만 둔다.
-import { t } from '../i18n'
+import { t } from '../i18n/index.ts'
 import {
   EXPORT_SIZES,
   LIGHTS,

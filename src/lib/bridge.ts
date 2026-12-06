@@ -1,5 +1,5 @@
 // 로컬 브리지(server/)를 부르는 쪽. 브리지가 꺼져 있으면 있는 그대로 알린다. 가짜 응답은 만들지 않는다.
-import { t } from "../i18n";
+import { t } from "../i18n/index.ts";
 import type { SceneState } from "./scene.ts";
 
 export const BRIDGE = "http://127.0.0.1:8787";
