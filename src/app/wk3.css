@@ -861,3 +861,60 @@ html.thumb .pinch-app {
   border-radius: var(--r-m);
   background: var(--ink-14);
 }
+
+/* 가져온 파일 이름 바꾸기, Blender 폴더 줄 */
+.k-w3 .k3-ren {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  margin: 0 6px;
+}
+.k-w3 .k3-as:hover .k3-del[data-rename-ask],
+.k-w3 .k3-del[data-rename-ask]:focus-visible {
+  display: flex;
+}
+.k-w3 .k3-del[data-rename-ask]:hover {
+  color: var(--tx-98);
+}
+.k-wk .k-wk-imp .k3-bdir {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 4px 8px;
+}
+.k-wk .k-wk-imp .k3-bdir > .k-ic {
+  color: var(--tx-98);
+}
+.k-wk .k-wk-imp .k3-bdir-t {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+.k-wk .k-wk-imp .k3-bdir-t small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-2xs);
+  color: var(--tx-56);
+}
+.k-wk .k-wk-imp .k3-bdir-t small.is-err {
+  color: var(--err);
+}
+.k-wk .k-wk-imp .k3-bdir-s {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-2xs);
+  color: var(--tx-56);
+}
+.k-wk .k-wk-imp button.k3-bcopy {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+}
+.k-wk .k-wk-imp button.k3-bcopy:disabled {
+  opacity: 0.4;
+}

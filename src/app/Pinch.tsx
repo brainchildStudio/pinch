@@ -4,6 +4,8 @@ import { t, useLang } from '../i18n'
 import { applyActions, type Action } from '../lib/actions.ts'
 import { loadAssets, type Asset } from '../lib/assets.ts'
 import { deleteGenerated } from '../lib/bridge.ts'
+import { changedFiles, fetchInboxFile, inboxId, readInbox, type InboxInfo } from '../lib/inbox.ts'
+import { cleanName, loadImports, removeImport, saveImport, type ImportRec } from '../lib/imports.ts'
 import { autofix, colorEq, openChecks, runChecks, scoreOf, signatureOf } from '../lib/checks.ts'
 import { useHistory } from '../lib/useHistory.ts'
 import { groupKeyOf } from '../lib/history.ts'
@@ -34,9 +36,34 @@ interface Item {
   files: Asset['files']
   thumb: string | null
   generated?: boolean
-  /** 이 방문에서 가져온 파일(새로 고치면 사라진다) */
+  /** 가져온 파일(이 기기 IndexedDB 에 남는다) */
   local?: boolean
+  /** Blender 폴더에서 온 파일의 원본 이름 */
+  inbox?: string
 }
+
+/** 가져온 파일 하나: 목록 항목 + 화면에서 쓰는 주소와 저장할 원본 */
+type Local = Item & { url: string; blob: Blob; added: number }
+const toRec = (l: Local): ImportRec => ({ id: l.id, name: l.name, kind: l.kind, blob: l.blob, thumb: l.thumb, inbox: l.inbox, added: l.added })
+const fromRec = (r: ImportRec): Local => {
+  const url = URL.createObjectURL(r.blob)
+  return { id: r.id, name: r.name, kind: r.kind, files: { clay: url }, thumb: r.thumb, local: true, inbox: r.inbox, url, blob: r.blob, added: r.added }
+}
+const SEEN = 'pinch:inbox-seen'
+const readSeen = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(SEEN) ?? '{}') as Record<string, number>
+  } catch {
+    return {}
+  }
+}
+const toDataUrl = (b: Blob) =>
+  new Promise<string>((ok, fail) => {
+    const r = new FileReader()
+    r.onload = () => ok(String(r.result))
+    r.onerror = () => fail(r.error)
+    r.readAsDataURL(b)
+  })
 
 const luma = (hex: string) => {
   const n = parseInt(hex.slice(1, 7), 16)
@@ -102,7 +129,7 @@ function Workbench() {
   const [ready, setReady] = useState(false)
   const [assets, setAssets] = useState<Asset[]>([])
   const [loaded, setLoaded] = useState(false)
-  const [locals, setLocals] = useState<(Item & { url: string })[]>([])
+  const [locals, setLocals] = useState<Local[]>([])
   const [kind, setKind] = useState<'character' | 'icon'>('character')
   const [query, setQuery] = useState('')
   const [checked, setChecked] = useState<string[]>([])
@@ -133,8 +160,9 @@ function Workbench() {
     setAngles(d.angles)
     setFiredSig(d.firedSig)
     setReady(true)
-    void loadAssets().then((a) => {
+    void Promise.all([loadAssets(), loadImports()]).then(([a, imps]) => {
       setAssets(a)
+      setLocals(imps.sort((x, y) => x.added - y.added).map(fromRec))
       setLoaded(true)
     })
   }, [reset])
@@ -147,7 +175,7 @@ function Workbench() {
     [],
   )
 
-  const items: Item[] = useMemo(() => [...assets.map(toItem), ...locals.map(({ url: _u, ...rest }) => rest)], [assets, locals])
+  const items: Item[] = useMemo(() => [...assets.map(toItem), ...locals.map(({ url: _u, blob: _b, added: _a, ...rest }) => rest)], [assets, locals])
   const shown = items.filter((i) => i.kind === kind && (i.name.toLowerCase().includes(query.trim().toLowerCase()) || i.id.includes(query.trim().toLowerCase())))
   const count = (k: 'character' | 'icon') => items.filter((i) => i.kind === k).length
   const asset = items.find((i) => i.id === state.assetId)
@@ -155,7 +183,7 @@ function Workbench() {
   // 되돌리기 묶음 규칙은 useHistory. 연속 값(groupKeyOf)만 묶는다
   const onChange = useCallback((patch: Partial<SceneState>) => commit((s) => ({ ...s, ...patch }), groupKeyOf(patch)), [commit])
 
-  // 저장된 자산이 사라졌으면(삭제한 AI 아이콘, 새로 고친 가져오기) 첫 캐릭터로 돌린다
+  // 저장된 자산이 사라졌으면(삭제한 AI 아이콘이나 가져온 파일) 첫 캐릭터로 돌린다
   useEffect(() => {
     if (!ready || !loaded || !state.assetId || items.some((i) => i.id === state.assetId)) return
     onChange({ assetId: DEFAULT_STATE.assetId })
@@ -283,17 +311,103 @@ function Workbench() {
     }
   }
 
-  // 가져오기: 이 방문 동안만 쓴다(저장하지 않음)
+  // 가져오기: IndexedDB 에 저장하고, 정면 한 장을 찍어 목록 아이콘으로 쓴다
+  const latest = useRef({ locals, assetId: state.assetId, busy })
+  latest.current = { locals, assetId: state.assetId, busy }
+  const thumbChain = useRef(Promise.resolve())
+  const shoot = (id: string, u: string) => {
+    thumbChain.current = thumbChain.current.then(async () => {
+      if (latest.current.busy) return
+      try {
+        setOverride({ assetId: id, rotation: PRESETS.find((p) => p.id === 'front')!.rotation })
+        await waitLoaded(u)
+        await rafs(4)
+        const thumb = await toDataUrl(await handleRef.current!.exportPng(160))
+        const cur = latest.current.locals.find((l) => l.id === id)
+        if (cur) void saveImport(toRec({ ...cur, thumb }))
+        setLocals((l) => l.map((x) => (x.id === id ? { ...x, thumb } : x)))
+      } catch {
+        /* 썸네일을 못 찍어도 파일은 남는다(큐브 아이콘) */
+      } finally {
+        setOverride(null)
+      }
+    })
+  }
   const addFiles = (files: File[]) => {
     const glbs = files.filter((f) => /\.glb$/i.test(f.name))
     if (!glbs.length) return flash(t('w3.glbOnly'))
-    const added = glbs.map((f, i) => {
-      const u = URL.createObjectURL(f)
-      return { id: `local-${Date.now()}-${i}`, name: f.name.replace(/\.glb$/i, ''), kind, files: { clay: u }, thumb: null, local: true, url: u } as Item & { url: string }
-    })
+    const added = glbs.map((f, i) => fromRec({ id: `imp-${Date.now().toString(36)}-${i}`, name: f.name.replace(/\.glb$/i, ''), kind, blob: f, thumb: null, added: Date.now() + i }))
     setLocals((l) => [...l, ...added])
+    for (const a of added) {
+      void saveImport(toRec(a))
+      shoot(a.id, a.url)
+    }
     onChange({ assetId: added[0].id })
     flash(t('w3.imported', { n: added.length }))
+  }
+  // Blender 폴더: 같은 이름이면 같은 자산을 갱신한다. 지금 보는 자산이면 각도·카메라는 두고 모델만 다시 불러온다
+  const upsertInbox = (name: string, blob: Blob, announce: boolean) => {
+    const id = inboxId(name)
+    const prev = latest.current.locals.find((l) => l.id === id)
+    const next = fromRec({ id, name: prev?.name ?? name, kind: 'character', blob, thumb: prev?.thumb ?? null, inbox: name, added: prev?.added ?? Date.now() })
+    setLocals((l) => (l.some((x) => x.id === id) ? l.map((x) => (x.id === id ? next : x)) : [...l, next]))
+    void saveImport(toRec(next))
+    if (prev) setTimeout(() => URL.revokeObjectURL(prev.url), 5000)
+    if (announce && !prev) {
+      setKind('character')
+      onChange({ assetId: id })
+    }
+    if (announce) flash(t(prev ? 'p.inboxUpdated' : 'p.inboxNew', { name }))
+    if (!prev || latest.current.assetId !== id) shoot(id, next.url)
+  }
+  const upsertRef = useRef(upsertInbox)
+  upsertRef.current = upsertInbox
+  const seenRef = useRef<Record<string, number>>(readSeen())
+  const [inbox, setInbox] = useState<InboxInfo | null | undefined>(undefined)
+  useEffect(() => {
+    if (!ready || !loaded) return
+    let stop = false
+    let first = true
+    let timer: ReturnType<typeof setTimeout>
+    const tick = async () => {
+      const info = await readInbox()
+      if (stop) return
+      setInbox(info)
+      if (info) {
+        for (const f of changedFiles(info.files, seenRef.current)) {
+          try {
+            const blob = await fetchInboxFile(f.name)
+            if (stop) return
+            seenRef.current[f.name] = f.mtime
+            localStorage.setItem(SEEN, JSON.stringify(seenRef.current))
+            upsertRef.current(f.name, blob, !first)
+          } catch {
+            /* 다음 훑기에서 다시 */
+          }
+        }
+        first = false
+      }
+      timer = setTimeout(() => void tick(), 1500)
+    }
+    void tick()
+    return () => {
+      stop = true
+      clearTimeout(timer)
+    }
+  }, [ready, loaded])
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const rename = (it: Item, next: string) => {
+    setRenaming(null)
+    const name = cleanName(next, it.name)
+    const cur = latest.current.locals.find((l) => l.id === it.id)
+    if (!cur || name === cur.name) return
+    void saveImport(toRec({ ...cur, name }))
+    setLocals((l) => l.map((x) => (x.id === it.id ? { ...x, name } : x)))
+  }
+  const copyDir = async () => {
+    if (!inbox) return
+    await navigator.clipboard.writeText(inbox.dir).catch(() => undefined)
+    flash(t('p.pathCopied'))
   }
   const onDrop = (e: DragEvent) => {
     e.preventDefault()
@@ -303,6 +417,7 @@ function Workbench() {
   const removeItem = async (it: Item) => {
     try {
       if (it.generated) await deleteGenerated(it.id)
+      if (it.local) await removeImport(it.id)
       setAssets((l) => l.filter((a) => a.id !== it.id))
       setLocals((l) => {
         const gone = l.find((x) => x.id === it.id)
@@ -467,14 +582,23 @@ function Workbench() {
               <ul className="k3-alist" aria-label={t('w3.fileList')} data-testid="asset-list">
                 {shown.map((it) => (
                   <li key={it.id} className={`k3-as ${state.assetId === it.id ? 'is-on' : ''}`}>
+                    {renaming === it.id ? (
+                      <input className="k3-ren k-input" defaultValue={it.name} aria-label={t('p.rename')} data-rename={it.id} autoFocus onFocus={(e) => e.currentTarget.select()} onBlur={(e) => rename(it, e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = it.name; setRenaming(null) } }} />
+                    ) : (
                     <button type="button" className="k3-pick" aria-pressed={state.assetId === it.id} data-asset={it.id} onClick={(e) => pick(it, e.metaKey || e.ctrlKey || e.shiftKey)}>
                       <span className="k3-tl">{it.thumb ? <img src={it.thumb} alt="" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} /> : <Icon name="cube" />}</span>
-                      <span className="k3-an">{it.name}</span>
+                      <span className="k3-an" onDoubleClick={() => it.local && setRenaming(it.id)}>{it.name}</span>
                       {state.assetId === it.id && <small className="k-m">{angleLabel}</small>}
                     </button>
+                    )}
                     <button type="button" role="checkbox" aria-checked={checked.includes(it.id)} aria-label={t('w3.batchPick', { name: it.name })} className={`k3-chk ${checked.includes(it.id) ? 'is-on' : ''}`} onClick={() => pick(it, true)}>
                       {checked.includes(it.id) && <Icon name="check" size="xs" />}
                     </button>
+                    {it.local && (
+                      <button type="button" className="k3-del" data-rename-ask={it.id} aria-label={t('p.renameFile', { name: it.name })} title={t('p.rename')} onClick={() => setRenaming(it.id)}>
+                        <Icon name="edit" size="xs" />
+                      </button>
+                    )}
                     {(it.generated || it.local) &&
                       (delAsk === it.id ? (
                         <button type="button" className="k3-del is-ask" data-delete={it.id} onClick={() => void removeItem(it)} onBlur={() => setDelAsk(null)} autoFocus>
@@ -498,6 +622,27 @@ function Workbench() {
                   {t('w3.file3d')}
                   <i>glb</i>
                 </button>
+              </li>
+              <li>
+                <div className="k3-bdir" data-testid="blender-dir">
+                  <Icon name="folder" />
+                  <span className="k3-bdir-t">
+                    <b>{t('p.blenderDir')}</b>
+                    <small className="k-m" title={inbox?.dir}>{inbox ? inbox.shown : t('p.inboxHint')}</small>
+                    {inbox && (inbox.converting.length > 0 || Object.keys(inbox.errors).length > 0) && (
+                      <small className={Object.keys(inbox.errors).length ? 'is-err' : ''}>
+                        {inbox.converting.length ? t('p.inboxConverting', { name: inbox.converting[0] }) : t('p.inboxFail', { name: Object.keys(inbox.errors)[0] })}
+                      </small>
+                    )}
+                  </span>
+                  <span className="k3-bdir-s" data-testid="blender-state">
+                    <Dot sev={inbox ? 'ok' : undefined} />
+                    {inbox === undefined ? t('w3.checking') : inbox ? t('p.inboxOn') : t('p.inboxOff')}
+                  </span>
+                  <button type="button" className="k3-bcopy" disabled={!inbox} aria-label={t('p.copyPath')} title={t('p.copyPath')} data-testid="copy-inbox" onClick={() => void copyDir()}>
+                    <Icon name="copy" size="s" />
+                  </button>
+                </div>
               </li>
             </ul>
             <input
