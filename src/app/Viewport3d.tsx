@@ -3,13 +3,22 @@ import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type 
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
 import { availableFaces, faceVisibility, type FaceId } from '../lib/face.ts'
-import { AnimationMixer, Box3, CanvasTexture, Color, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, type PerspectiveCamera as Cam, SRGBColorSpace } from 'three'
+import { ACESFilmicToneMapping, AnimationMixer, Box3, CanvasTexture, Color, MathUtils, MeshPhysicalMaterial, Object3D, Vector2, Vector3, type AnimationAction, type Material, type Mesh, type MeshStandardMaterial, NoToneMapping, type PerspectiveCamera as Cam, SRGBColorSpace } from 'three'
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { dragPan, dragRotation } from '../lib/gizmo.ts'
 import { planTint, type TintMaterial } from '../lib/tint.ts'
+import { TONE, WEB_LIGHTS } from '../lib/render-config.ts'
 import { LIMITS, clamp, type CharFinish, type LightId, type SceneState } from '../lib/scene.ts'
 
-export type ViewportHandle = { exportPng(size: number): Promise<Blob> }
+export type ViewportHandle = {
+  exportPng(size: number): Promise<Blob>
+  /** 지금 모델(회전·팬·색·표정·자세 그대로)을 glb 로. 고퀄 렌더가 이걸 받아 그린다 */
+  exportGlb(): Promise<ArrayBuffer>
+}
+
+const TONE_MAP = { ACESFilmic: ACESFilmicToneMapping, None: NoToneMapping } as const
+const MODEL_NAME = 'pinch-model'
 
 /** 애니메이션 상태. 되돌리기 기록에는 넣지 않는다. clip 이 null 이면 기본 자세 */
 export type AnimState = { clip: string | null; time: number; playing: boolean }
@@ -181,7 +190,7 @@ function Model({ url, state, finish, anim, onLoaded, onClips, onFaces, onAnimTim
 
   const r = state.rotation
   return (
-    <group position={[state.pan.x, state.pan.y, 0]}>
+    <group name={MODEL_NAME} position={[state.pan.x, state.pan.y, 0]}>
       <group rotation={[deg(r.x), deg(r.y), deg(r.z)]} rotation-order="YXZ">
         <primitive object={obj} />
       </group>
@@ -215,11 +224,7 @@ function GroundShadow({ state }: { state: SceneState }) {
 }
 
 function Lights({ id }: { id: LightId }) {
-  const cfg = {
-    soft: { amb: 0.7, key: 1.6, fill: 0.7, rim: 0.6, env: 0.7 },
-    studio: { amb: 0.35, key: 3.2, fill: 0.9, rim: 1.8, env: 0.7 },
-    rim: { amb: 0.25, key: 0.8, fill: 0.2, rim: 4, env: 0.45 },
-  }[id]
+  const cfg = WEB_LIGHTS[id]
   return (
     <>
       <ambientLight intensity={cfg.amb} />
@@ -260,6 +265,23 @@ function Exporter({ handle, state }: { handle: MutableRefObject<ViewportHandle |
         cam.updateProjectionMatrix()
         gl.setClearColor(prev.color, prev.alpha)
         return blob
+      },
+      async exportGlb() {
+        const root = scene.getObjectByName(MODEL_NAME)
+        if (!root) throw new Error(t('vp.pngFail'))
+        // 되돌릴 원본 재질 참조는 JSON 으로 못 쓰니 내보내는 동안만 치운다
+        const stash: [Object3D, unknown][] = []
+        root.traverse((o) => {
+          if ('origMaterial' in o.userData) {
+            stash.push([o, o.userData.origMaterial])
+            delete o.userData.origMaterial
+          }
+        })
+        try {
+          return (await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: true, maxTextureSize: 4096 })) as ArrayBuffer
+        } finally {
+          for (const [o, m] of stash) o.userData.origMaterial = m
+        }
       },
     }
     return () => {
@@ -378,7 +400,15 @@ export function Viewport3d({ state, url, handleRef, loadedRef, onChange, anim, o
     <div className={`k3-vp ${bare ? 'is-bare' : ''}`} ref={stage} data-testid="stage">
       <div className="k3-frame" style={state.background.mode === 'solid' ? { background: state.background.color } : undefined}>
         {!bare && <span className="k3-lb">{t('vp.area')}</span>}
-        <Canvas gl={{ alpha: true, antialias: true, preserveDrawingBuffer: true }} dpr={[1, 2]} onCreated={({ gl }) => gl.setClearColor(0x000000, 0)}>
+        <Canvas
+          gl={{ alpha: true, antialias: true, preserveDrawingBuffer: true, toneMapping: TONE_MAP[TONE.mapping], toneMappingExposure: TONE.exposure }}
+          dpr={[1, 2]}
+          onCreated={({ gl }) => {
+            gl.setClearColor(0x000000, 0)
+            gl.toneMapping = TONE_MAP[TONE.mapping]
+            gl.toneMappingExposure = TONE.exposure
+          }}
+        >
           <PerspectiveCamera makeDefault fov={state.fov} position={[0, 0, state.distance]} near={0.1} far={100} />
           <Lights id={state.light} />
           {url && <GroundShadow state={state} />}

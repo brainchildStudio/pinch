@@ -103,5 +103,8 @@ export function angleSlug(r: Rotation): string {
 
 export const exportFileName = (assetId: string, r: Rotation) => `${assetId}-${angleSlug(r)}.png`;
 
+/** 고퀄 렌더 파일명: <자산>-<각도>-hq.png */
+export const hqFileName = (assetId: string, r: Rotation) => `${assetId}-${angleSlug(r)}-hq.png`;
+
 /** 저장된 장면을 읽을 때 빠진 칸을 기본값으로 채운다 */
 export const readState = (raw: unknown): SceneState => ({ ...DEFAULT_STATE, ...(typeof raw === "object" && raw ? (raw as Partial<SceneState>) : {}) });
