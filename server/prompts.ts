@@ -32,7 +32,12 @@ ${request}
 `;
 }
 
-export type IconOpts = { style?: IconStyle; retry?: { previous: string; problems: readonly string[] } };
+/** 후보 안 하나. n 번째(1부터) / 전체 total. 서로 다른 구도가 나오도록 안마다 방향을 준다 */
+export type Variant = { n: number; total: number };
+const VARIANT_HINTS = ["가장 정석적이고 한눈에 읽히는 형태", "실루엣을 단순하고 과감하게 줄인 형태(부품 수를 적게)", "디테일과 포인트 색을 더 살린 형태(색 역할 3개 사용)"];
+export const variantNote = (v: Variant) => `이번 요청은 서로 다른 ${v.total}안 중 ${v.n}번째 안입니다. 다른 안과 구도와 실루엣이 확실히 달라야 합니다. 이 안의 방향: ${VARIANT_HINTS[(v.n - 1) % VARIANT_HINTS.length]}.`;
+
+export type IconOpts = { style?: IconStyle; variant?: Variant; retry?: { previous: string; problems: readonly string[] } };
 
 const PUFFY_GUIDE = `
 ## 결: 풍선 (이번 요청은 풍선 결로 만듭니다)
@@ -57,7 +62,7 @@ const PUFFY_GUIDE = `
 `;
 
 export function iconPrompt(request: string, existingIds: readonly string[], opts: IconOpts = {}): string {
-  const { style = "clay", retry } = opts;
+  const { style = "clay", retry, variant } = opts;
   return `당신은 클레이 3D 아이콘 디자이너입니다. 사용자의 설명에 맞는 아이콘 정의를 JSON 하나로만 답하세요. 설명, 인사, 코드펜스 없이 JSON 객체 하나만 냅니다.
 
 ## 정의 모양
@@ -137,6 +142,7 @@ ${
 `
     : ""
 }
+${variant ? `\n## 후보 안\n${variantNote(variant)}\n` : ""}
 ## 사용자 설명
 ${request}
 `;
@@ -144,7 +150,7 @@ ${request}
 
 /** 자기 검토. 정면과 3/4 그림을 에이전트에게 보여 주고 고친 정의를 받는다. 그림은 에이전트 쪽에서 이미지로 붙는다. */
 export function reviewPrompt(request: string, def: string, style: IconStyle, round: number, max: number): string {
-  return `당신은 3D 아이콘 검수자입니다. 첨부한 그림 두 장(첫째 정면, 둘째 3/4 에서 본 모습)은 아래 정의로 Blender 에서 실제로 그린 결과입니다. 그림을 눈으로 보고 판단하세요. 정의 숫자만 보고 짐작하지 않습니다.
+  return `당신은 3D 아이콘 검수자입니다. 첨부한 그림 한 장은 가로로 이어 붙인 시트로, 왼쪽부터 정면, 3/4, 옆모습입니다. 이 그림은 아래 정의로 Blender 에서 실제로 그린 결과입니다. 그림을 눈으로 보고 판단하세요. 정의 숫자만 보고 짐작하지 않습니다.
 
 ## 원래 요청
 ${request}

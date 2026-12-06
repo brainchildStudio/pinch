@@ -5,7 +5,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENTS, askAgent, isInstalled, run, type AgentId } from "./agents.ts";
-import { iconPrompt, reviewPrompt, scenePrompt, type AssetBrief } from "./prompts.ts";
+import { iconPrompt, reviewPrompt, scenePrompt, type AssetBrief, type Variant } from "./prompts.ts";
+import { MAX_FIXES as PLAN_MAX_FIXES, type StepId } from "../src/lib/aiplan.ts";
+import { batchDir, listBatches, newBatchId, pickCandidate, readBatch, saveBatch, type Batch, type Candidate } from "./candidates.ts";
 import { extractJson } from "../src/lib/actions.ts";
 import { checkQuality, validateIcon, type IconStyle } from "../src/lib/dsl.ts";
 import { readGenerated, removeGenerated } from "./generated.ts";
@@ -22,14 +24,17 @@ const root = resolve(import.meta.dirname, "..");
 const genDir = join(root, "public/models/generated");
 const genIndex = join(genDir, "index.json");
 
-type Job = { id: string; kind: "scene" | "icon" | "hq"; status: "running" | "done" | "error"; stage: string; result?: unknown; error?: string; startedAt: number };
+type Job = { id: string; kind: "scene" | "icon" | "hq"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string; startedAt: number };
 const jobs = new Map<string, Job>();
 let seq = 0;
 
-function startJob(kind: Job["kind"], work: (setStage: (s: string) => void) => Promise<unknown>, id = `j${++seq}`): Job {
+function startJob(kind: Job["kind"], work: (setStage: (s: string, step?: StepId) => void) => Promise<unknown>, id = `j${++seq}`): Job {
   const job: Job = { id, kind, status: "running", stage: "시작", startedAt: Date.now() };
   jobs.set(job.id, job);
-  work((s) => (job.stage = s))
+  work((s, step) => {
+    job.stage = s;
+    if (step) job.step = step;
+  })
     .then((result) => {
       job.result = result;
       job.status = "done";
@@ -43,34 +48,39 @@ function startJob(kind: Job["kind"], work: (setStage: (s: string) => void) => Pr
 }
 
 
-async function sceneJob(body: { agent: AgentId; state: SceneState; assets: AssetBrief[]; prompt: string }, setStage: (s: string) => void) {
+async function sceneJob(body: { agent: AgentId; state: SceneState; assets: AssetBrief[]; prompt: string }, setStage: Step) {
   setStage(`${body.agent} 에게 묻는 중`);
   const raw = await askAgent(body.agent, scenePrompt(body.state, body.assets, body.prompt));
   return { raw };
 }
 
 /** 자기 검토 한도. 처음 그림 뒤 고침은 이만큼까지만 */
-const MAX_FIXES = 2;
+const MAX_FIXES = PLAN_MAX_FIXES;
 const reviewDir = join(genDir, "review");
+/** 에이전트 전용 시점. 에디터의 카메라와 상관없이 Blender 가 따로 찍는다 */
+const AGENT_VIEWS = ["front", "three", "side"];
+const BLENDER_ARGS = ["--harness", HARNESS];
 
-type Round = { n: number; front: string; three: string; issues: string[]; ok: boolean };
+type Round = { n: number; sheet: string; issues: string[]; ok: boolean };
+type Step = (s: string, step?: StepId) => void;
 
-/** 정의로 정면과 3/4 그림을 찍어 review 폴더에 둔다 */
-async function renderViews(def: Record<string, unknown>, id: string, n: number): Promise<{ front: string; three: string }> {
+/** 정의로 정면, 3/4, 옆 시트 한 장을 찍어 review 폴더에 둔다. 낱장은 지운다 */
+async function renderSheet(def: Record<string, unknown>, id: string, n: number): Promise<string> {
   mkdirSync(reviewDir, { recursive: true });
   const defPath = join(reviewDir, `${id}-r${n}.json`);
+  const sheet = join(reviewDir, `${id}-r${n}-sheet.png`);
   writeFileSync(defPath, JSON.stringify(def));
-  const r = await run(BLENDER, ["-b", "--python", join(root, "scripts/blender_export.py"), "--", "--harness", HARNESS, "--icon", defPath, "--out", reviewDir, "--name", `${id}-r${n}`, "--views", "front", "three", "--viewpx", "512"], { timeoutMs: 240_000 });
+  const r = await run(BLENDER, ["-b", "--python", join(root, "scripts/blender_export.py"), "--", ...BLENDER_ARGS, "--icon", defPath, "--out", reviewDir, "--name", `${id}-r${n}`, "--views", ...AGENT_VIEWS, "--viewpx", "512", "--sheet", sheet], { timeoutMs: 240_000 });
   rmSync(defPath, { force: true });
-  if (r.code !== 0 || !r.stdout.includes("CLAYVIEW three")) throw new Error(`검토용 그림 실패: ${(r.stderr || r.stdout).trim().slice(-300)}`);
-  return { front: join(reviewDir, `${id}-r${n}-front.png`), three: join(reviewDir, `${id}-r${n}-three.png`) };
+  for (const v of AGENT_VIEWS) rmSync(join(reviewDir, `${id}-r${n}-${v}.png`), { force: true });
+  if (r.code !== 0 || !r.stdout.includes("CLAYSHEET")) throw new Error(`검토용 그림 실패: ${(r.stderr || r.stdout).trim().slice(-300)}`);
+  return sheet;
 }
 
-async function iconJob(body: { agent: AgentId; prompt: string; existingIds: string[]; style?: IconStyle; review?: boolean }, setStage: (s: string) => void) {
-  const style: IconStyle = body.style === "puffy" ? "puffy" : "clay";
-  const review = body.review !== false;
-  setStage(`${body.agent} 가 아이콘 정의를 쓰는 중`);
-  // 규칙 검사와 모양 점검. 걸리면 이유를 붙여 에이전트에게 한 번만 다시 시킨다.
+type Written = { def: Record<string, unknown>; colorNote: string; notes: string[] };
+
+/** 에이전트가 정의 하나를 쓰고, 규칙 검사와 모양 점검에 걸리면 이유를 붙여 한 번만 다시 쓴다 */
+async function writeDef(agent: AgentId, prompt: string, existingIds: string[], style: IconStyle, variant?: Variant): Promise<Written> {
   const judge = (raw: string): { def?: Record<string, unknown>; problems: string[] } => {
     let def: Record<string, unknown>;
     try {
@@ -81,40 +91,96 @@ async function iconJob(body: { agent: AgentId; prompt: string; existingIds: stri
     const rules = validateIcon(def);
     return { def, problems: rules.length ? rules : checkQuality(def, style) };
   };
-  let raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds, { style }));
-  setStage("정의 검사 중");
+  let raw = await askAgent(agent, iconPrompt(prompt, existingIds, { style, variant }));
   let verdict = judge(raw);
   const notes: string[] = [];
   if (verdict.problems.length) {
     notes.push(`첫 정의가 점검에 걸려 다시 씀: ${verdict.problems.join(" / ")}`);
-    setStage(`${body.agent} 가 점검 결과를 보고 다시 쓰는 중`);
-    raw = await askAgent(body.agent, iconPrompt(body.prompt, body.existingIds, { style, retry: { previous: raw.trim().slice(0, 6000), problems: verdict.problems } }));
-    setStage("정의 다시 검사 중");
+    raw = await askAgent(agent, iconPrompt(prompt, existingIds, { style, variant, retry: { previous: raw.trim().slice(0, 6000), problems: verdict.problems } }));
     verdict = judge(raw);
   }
-  let def = verdict.def;
+  const def = verdict.def;
   const rules = def ? validateIcon(def) : verdict.problems;
   if (!def || rules.length) throw new Error(`아이콘 정의가 규칙에 맞지 않아요: ${rules.join(" / ")}`);
   if (verdict.problems.length) notes.push(`다시 써도 남은 점검 이유: ${verdict.problems.join(" / ")}`);
-  let colorNote = typeof def.colorNote === "string" ? def.colorNote.trim() : "";
+  const colorNote = typeof def.colorNote === "string" ? def.colorNote.trim() : "";
   delete def.colorNote;
+  return { def, colorNote, notes };
+}
+
+type IconBody = { agent: AgentId; prompt: string; existingIds: string[]; style?: IconStyle; review?: boolean; candidates?: number };
+
+/** 새 아이콘 1단계. 후보가 1개면 바로 끝까지, 2~3개면 후보마다 미리보기 시트를 만들어 두고 고르기를 기다린다 */
+async function iconJob(body: IconBody, setStage: Step) {
+  const style: IconStyle = body.style === "puffy" ? "puffy" : "clay";
+  const review = body.review !== false;
+  const count = Math.min(3, Math.max(1, Math.round(Number(body.candidates ?? 1)) || 1));
+  const taken = [...body.existingIds, ...readGenerated(genDir).map((g) => g.id)];
+  if (count === 1) {
+    setStage(`${body.agent} 가 아이콘 정의를 쓰는 중`, "write");
+    const w = await writeDef(body.agent, body.prompt, taken, style);
+    return finishIcon(body.agent, body.prompt, w, body.existingIds, style, review, setStage);
+  }
+  setStage(`${body.agent} 가 후보 ${count}안을 쓰는 중`, "write");
+  const written = await Promise.all(Array.from({ length: count }, (_, i) => writeDef(body.agent, body.prompt, taken, style, { n: i + 1, total: count }).then((w) => ({ ok: true as const, w }), (e: unknown) => ({ ok: false as const, why: e instanceof Error ? e.message : String(e) }))));
+  const good = written.flatMap((x) => (x.ok ? [x.w] : []));
+  if (!good.length) throw new Error(`후보를 하나도 만들지 못했어요: ${written.map((x) => (x.ok ? "" : x.why)).join(" / ")}`);
+  const batchId = newBatchId();
+  const dir = batchDir(genDir, batchId);
+  mkdirSync(dir, { recursive: true });
+  const candidates: Candidate[] = [];
+  for (const [i, w] of good.entries()) {
+    setStage(`후보 ${i + 1}/${good.length} 미리보기 그리는 중`, "preview");
+    const defPath = join(dir, `c${i}.json`);
+    writeFileSync(defPath, JSON.stringify(w.def));
+    const r = await run(BLENDER, ["-b", "--python", join(root, "scripts/blender_export.py"), "--", ...BLENDER_ARGS, "--icon", defPath, "--out", dir, "--name", `c${i}`, "--views", ...AGENT_VIEWS, "--viewpx", "384", "--sheet", join(dir, `c${i}-sheet.png`), "--glb", join(dir, `c${i}.glb`)], { timeoutMs: 240_000 });
+    rmSync(defPath, { force: true });
+    for (const v of AGENT_VIEWS) rmSync(join(dir, `c${i}-${v}.png`), { force: true });
+    const base = `/models/generated/candidates/${batchId}`;
+    if (r.code !== 0 || !r.stdout.includes("CLAYSHEET")) {
+      written.push({ ok: false, why: `후보 ${i + 1} 미리보기 실패` });
+      continue;
+    }
+    candidates.push({ name: String(w.def.name ?? `후보 ${i + 1}`), sheet: `${base}/c${i}-sheet.png`, glb: `${base}/c${i}.glb`, def: w.def, colorNote: w.colorNote, notes: w.notes });
+  }
+  if (!candidates.length) throw new Error("후보 미리보기를 하나도 그리지 못했어요");
+  const batch: Batch = { id: batchId, prompt: body.prompt, agent: body.agent, style, review, createdAt: Date.now(), picked: null, candidates };
+  saveBatch(genDir, batch);
+  setStage("후보를 고르는 중", "pick");
+  return { phase: "pick", batch: { ...batch, candidates: candidates.map(({ def: _d, ...c }) => c) } };
+}
+
+/** 고른 후보 하나만 자기 검토와 만들기를 거쳐 목록에 넣는다 */
+async function pickJob(body: { batchId: string; index: number; existingIds: string[]; review?: boolean }, setStage: Step) {
+  const batch = readBatch(genDir, body.batchId);
+  const c = pickCandidate(batch, body.index);
+  const out = await finishIcon(batch.agent as AgentId, batch.prompt, { def: structuredClone(c.def), colorNote: c.colorNote, notes: c.notes }, body.existingIds, batch.style === "puffy" ? "puffy" : "clay", body.review ?? batch.review, setStage);
+  batch.picked = body.index;
+  saveBatch(genDir, batch);
+  return out;
+}
+
+async function finishIcon(agent: AgentId, prompt: string, w: Written, existingIds: string[], style: IconStyle, review: boolean, setStage: Step) {
+  let def = w.def;
+  let colorNote = w.colorNote;
+  const notes = [...w.notes];
   let id = def.id as string;
-  const taken = new Set([...body.existingIds, ...readGenerated(genDir).map((g) => g.id)]);
+  const taken = new Set([...existingIds, ...readGenerated(genDir).map((g) => g.id)]);
   for (let n = 2; taken.has(id); n++) id = `${def.id}-${n}`;
   def.id = id;
 
-  // 자기 검토: 그림을 에이전트에게 보여 주고 정의를 고치게 한다. 최대 MAX_FIXES 번 고치고 멈춘다.
+  // 자기 검토: 에이전트 전용 시트(정면, 3/4, 옆 한 장)를 보여 주고 정의를 고치게 한다. 최대 MAX_FIXES 번 고치고 멈춘다.
   const rounds: Round[] = [];
   if (review) {
     try {
       for (let n = 0; n <= MAX_FIXES; n++) {
-        setStage(`검토용 그림 ${n + 1}번째 만드는 중`);
-        const pics = await renderViews(def, id, n);
-        const round: Round = { n, front: `/models/generated/review/${id}-r${n}-front.png`, three: `/models/generated/review/${id}-r${n}-three.png`, issues: [], ok: false };
+        setStage(`검토용 시트 ${n + 1}번째 그리는 중`, "review");
+        const sheet = await renderSheet(def, id, n);
+        const round: Round = { n, sheet: `/models/generated/review/${id}-r${n}-sheet.png`, issues: [], ok: false };
         rounds.push(round);
         if (n === MAX_FIXES) break;
-        setStage(`${body.agent} 가 그림을 보고 검토하는 중 (${n + 1}/${MAX_FIXES})`);
-        const ans = await askAgent(body.agent, reviewPrompt(body.prompt, JSON.stringify(def), style, n + 1, MAX_FIXES), 240_000, [pics.front, pics.three]);
+        setStage(`${agent} 가 시트를 보고 검토하는 중 (${n + 1}/${MAX_FIXES})`, "review");
+        const ans = await askAgent(agent, reviewPrompt(prompt, JSON.stringify(def), style, n + 1, MAX_FIXES), 240_000, [sheet]);
         const j = extractJson(ans) as { ok?: boolean; issues?: unknown; def?: unknown };
         round.issues = Array.isArray(j.issues) ? j.issues.filter((x): x is string => typeof x === "string") : [];
         if (j.ok === true || !j.def) {
@@ -138,18 +204,18 @@ async function iconJob(body: { agent: AgentId; prompt: string; existingIds: stri
     }
   }
 
-  setStage("Blender 로 만드는 중");
+  setStage("Blender 로 만드는 중", "build");
   mkdirSync(genDir, { recursive: true });
   const defPath = join(genDir, `${id}.json`);
   writeFileSync(defPath, JSON.stringify(def, null, 2));
   const r = await run(
     BLENDER,
-    ["-b", "--python", join(root, "scripts/blender_export.py"), "--", "--harness", HARNESS, "--icon", defPath, "--out", genDir, "--name", id, "--finishes", "clay", "gloss", "glass", "--thumb", join(genDir, `${id}.png`), "--maxkb", "600"],
+    ["-b", "--python", join(root, "scripts/blender_export.py"), "--", ...BLENDER_ARGS, "--icon", defPath, "--out", genDir, "--name", id, "--finishes", "clay", "gloss", "glass", "--thumb", join(genDir, `${id}.png`), "--maxkb", "600"],
     { timeoutMs: 240_000 },
   );
   if (r.code !== 0 || !r.stdout.includes("CLAYEXPORT")) throw new Error(`Blender 실패: ${(r.stderr || r.stdout).trim().slice(-400)}`);
 
-  setStage("목록에 넣는 중");
+  setStage("목록에 넣는 중", "add");
   const entry = {
     id,
     name: def.name as string,
@@ -157,7 +223,7 @@ async function iconJob(body: { agent: AgentId; prompt: string; existingIds: stri
     thumb: `/models/generated/${id}.png`,
   };
   writeFileSync(genIndex, JSON.stringify([...readGenerated(genDir), entry], null, 2));
-  return { asset: entry, colorNote, notes, rounds, style };
+  return { phase: "done", asset: entry, colorNote, notes, rounds, style };
 }
 
 // Blender 폴더: .blend 가 새로 생기거나 바뀌면 헤드리스 Blender 로 .glb 로 내보낸다(한 번에 하나).
@@ -293,6 +359,17 @@ createServer(async (req, res) => {
         url.pathname === "/api/scene"
           ? startJob("scene", (s) => sceneJob(body as Parameters<typeof sceneJob>[0], s))
           : startJob("icon", (s) => iconJob({ ...(body as Parameters<typeof iconJob>[0]), existingIds: (body as { existingIds?: string[] }).existingIds ?? [] }, s));
+      return send(res, 202, { id: job.id });
+    }
+    if (req.method === "GET" && url.pathname === "/api/candidates") return send(res, 200, listBatches(genDir));
+    if (req.method === "POST" && url.pathname === "/api/icon/pick") {
+      const body = (await readBody(req)) as { batchId?: string; index?: number; existingIds?: string[]; review?: boolean };
+      try {
+        pickCandidate(readBatch(genDir, body.batchId), body.index);
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+      const job = startJob("icon", (s) => pickJob({ batchId: body.batchId!, index: body.index!, existingIds: body.existingIds ?? [], review: body.review }, s));
       return send(res, 202, { id: job.id });
     }
     if (req.method === "DELETE" && url.pathname.startsWith("/api/generated/")) {

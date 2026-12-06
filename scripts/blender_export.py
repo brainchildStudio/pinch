@@ -1,6 +1,8 @@
 # Blender 헤드리스: 하네스 클레이 빌더(clay_build.py)를 불러 아이콘 정의 하나를 결별 .glb 로 내보낸다.
 # blender -b --python blender_export.py -- --harness <하네스 루트> --icon <정의.json> --out <폴더> --name <파일 접두> [--finishes clay gloss glass] [--thumb <png>] [--maxkb 600]
-# 자기 검토용 그림만: --views front three --viewpx 512 (glb 는 안 만들고 <out>/<name>-<view>.png 만 찍는다)
+# 에이전트 전용 그림만: --views front three side --viewpx 512 [--sheet <png>] [--glb <glb>]
+#   <out>/<name>-<view>.png 를 찍고, --sheet 면 한 줄(왼쪽부터 views 순서)로 이어 붙인 시트 한 장도 만든다.
+#   --glb 면 정면 그대로의 클레이 glb 도 내보낸다(후보 화면 확인용). 에디터 카메라와는 상관없는 별도 카메라다.
 # 하네스 레포는 읽기만 한다. clay_build.py 는 exec 로 불러 쓴다.
 import bpy, json, math, os, sys
 
@@ -64,10 +66,28 @@ if "views" in opt:
     pivot, height = g["build_icon"](icon, tokens)
     g["build_stage"](tokens, height)
     px = int(opt.get("viewpx", ["512"])[0])
+    if "glb" in opt:
+        export_glb(pivot, opt["glb"][0])
+        print("CLAYGLB", opt["glb"][0])
     for v in opt["views"]:
         pivot.rotation_euler = (0, 0, math.radians(VIEW_YAW[v]))
         g["render_still"](os.path.join(out, f"{name}-{v}.png"), px)
         print("CLAYVIEW", v)
+    if "sheet" in opt:
+        import numpy as np
+        shots = [bpy.data.images.load(os.path.join(out, f"{name}-{v}.png")) for v in opt["views"]]
+        w, h = shots[0].size
+        rows = []
+        for im in shots:
+            buf = np.empty(w * h * 4, dtype=np.float32)
+            im.pixels.foreach_get(buf)
+            rows.append(buf.reshape(h, w, 4))
+        sheet = bpy.data.images.new("sheet", w * len(shots), h, alpha=True)
+        sheet.pixels.foreach_set(np.concatenate(rows, axis=1).ravel())
+        sheet.filepath_raw = opt["sheet"][0]
+        sheet.file_format = "PNG"
+        sheet.save()
+        print("CLAYSHEET", opt["sheet"][0])
     sys.exit(0)
 
 maxkb = int(opt.get("maxkb", ["600"])[0])

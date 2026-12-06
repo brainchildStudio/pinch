@@ -1,12 +1,13 @@
 // 로컬 브리지(server/)를 부르는 쪽. 브리지가 꺼져 있으면 있는 그대로 알린다. 가짜 응답은 만들지 않는다.
 import { t } from "../i18n/index.ts";
 import type { HqRequest } from "./render-config.ts";
+import type { StepId } from "./aiplan.ts";
 import type { SceneState } from "./scene.ts";
 
-export const BRIDGE = "http://127.0.0.1:8787";
+export const BRIDGE = `http://127.0.0.1:${import.meta.env?.VITE_BRIDGE_PORT ?? 8787}`;
 export type AgentId = "claude" | "codex";
 export type Health = { ok: true; agents: Record<AgentId, boolean>; blender: boolean; harness: boolean };
-export type Job = { id: string; kind: "scene" | "icon" | "hq"; status: "running" | "done" | "error"; stage: string; result?: unknown; error?: string };
+export type Job = { id: string; kind: "scene" | "icon" | "hq"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string };
 
 export async function health(): Promise<Health | null> {
   try {
@@ -25,12 +26,12 @@ async function post(path: string, body: unknown): Promise<string> {
 }
 
 /** 작업이 끝날 때까지 1초마다 본다. 진행 단계는 onStage 로 알린다. */
-export async function waitJob(id: string, onStage: (s: string) => void): Promise<Job> {
+export async function waitJob(id: string, onStage: (s: string, step?: StepId) => void): Promise<Job> {
   for (;;) {
     const res = await fetch(`${BRIDGE}/api/jobs/${id}`);
     const job = (await res.json()) as Job;
     if (job.status !== "running") return job;
-    onStage(job.stage);
+    onStage(job.stage, job.step);
     await new Promise((r) => setTimeout(r, 1000));
   }
 }
@@ -39,8 +40,23 @@ export const startScene = (agent: AgentId, state: SceneState, assets: { id: stri
   post("/api/scene", { agent, state, assets, prompt });
 
 export type IconStyle = "clay" | "puffy";
-export type IconRound = { n: number; front: string; three: string; issues: string[]; ok: boolean };
-export const startIcon = (agent: AgentId, prompt: string, existingIds: string[], opts: { style?: IconStyle; review?: boolean } = {}) => post("/api/icon", { agent, prompt, existingIds, ...opts });
+/** 자기 검토 한 회차. sheet 는 에이전트 전용 카메라로 찍은 정면, 3/4, 옆 한 장 */
+export type IconRound = { n: number; sheet: string; issues: string[]; ok: boolean };
+export const startIcon = (agent: AgentId, prompt: string, existingIds: string[], opts: { style?: IconStyle; review?: boolean; candidates?: number } = {}) => post("/api/icon", { agent, prompt, existingIds, ...opts });
+
+export type CandidateInfo = { name: string; sheet: string; glb: string; colorNote: string; notes: string[] };
+export type CandidateBatch = { id: string; prompt: string; agent: AgentId; style: IconStyle; review: boolean; createdAt: number; picked: number | null; candidates: CandidateInfo[] };
+/** 고른 후보 하나만 검토와 만들기를 거친다 */
+export const startPick = (batchId: string, index: number, existingIds: string[], review: boolean) => post("/api/icon/pick", { batchId, index, existingIds, review });
+/** 보관한 후보 묶음. 브리지가 꺼져 있으면 빈 목록 */
+export async function listCandidates(): Promise<CandidateBatch[]> {
+  try {
+    const res = await fetch(`${BRIDGE}/api/candidates`);
+    return res.ok ? ((await res.json()) as CandidateBatch[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 /** AI 로 만든 아이콘 하나를 지운다(파일과 목록 항목). 생성물만 지워진다. */
 export async function deleteGenerated(id: string): Promise<void> {
