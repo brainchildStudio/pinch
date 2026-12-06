@@ -22,6 +22,7 @@ ${assets.map((a) => `${a.id}: ${a.name}`).join("\n")}
 - {"type":"camera","distance":2.5~12,"fov":15~60}  있는 것만. distance 가 작을수록 크게 보임.
 - {"type":"background","mode":"transparent"}  또는 {"type":"background","mode":"solid","color":"#rrggbb"}
 - {"type":"light","name":"soft"|"studio"|"rim"}  부드러운 빛, 스튜디오, 뒤쪽 빛
+- {"type":"pose","name":"wave"|"cheer"|"jump"|"run"|"walk"|"dance"|"curious"|"lookup"|"shy"|"none"}  고정 자세: 손 흔들기, 만세, 점프, 달리기, 걷기, 춤, 갸웃, 올려다보기, 부끄러움, 기본 자세. 뼈 있는 마스코트(멘치, 호치, 타치, 소프치)에만 적용되고 다른 자산에서는 무시됨
 - {"type":"select","asset":"자산 id"}  위 목록에 있는 id 만
 - {"type":"export","size":512|1024|2048}  PNG 내보내기. 사용자가 저장, 내보내기, 받기를 말했을 때만
 

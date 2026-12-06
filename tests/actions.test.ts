@@ -103,3 +103,24 @@ describe("prompts", () => {
   });
   it("아이콘 글에 기존 id 가 들어감", () => expect(iconPrompt("별", ["coin"])).toContain("coin"));
 });
+
+describe("pose 동작", () => {
+  it("자세 id 를 통과시키고 none 은 빈 값", () => {
+    const r = parseActions('{"actions":[{"type":"pose","name":"wave"},{"type":"pose","name":"none"}]}', ids);
+    expect(r.errors).toEqual([]);
+    expect(r.actions).toEqual([{ type: "pose", name: "wave" }, { type: "pose", name: "" }]);
+  });
+  it("모르는 자세는 오류", () => {
+    const r = parseActions('{"actions":[{"type":"pose","name":"flip"},{"type":"pose"}]}', ids);
+    expect(r.actions).toEqual([]);
+    expect(r.errors).toHaveLength(2);
+  });
+  it("적용하면 장면 pose 가 바뀜", () => {
+    const a = applyActions(DEFAULT_STATE, [{ type: "pose", name: "jump" }]);
+    expect(a.state.pose).toBe("jump");
+    expect(applyActions(a.state, [{ type: "pose", name: "" }]).state.pose).toBe("");
+  });
+  it("프롬프트에 자세 동작이 있음", () => {
+    expect(scenePrompt(DEFAULT_STATE, [{ id: "menchi", name: "멘치" }], "손 흔들어")).toContain('"type":"pose"');
+  });
+});

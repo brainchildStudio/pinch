@@ -13,6 +13,7 @@ import {
   type SceneState,
 } from "./scene.ts";
 import { HEX6 } from "./palette.ts";
+import { POSE_IDS, POSES } from "./poses.ts";
 
 export type Action =
   | { type: "rotate"; x?: number; y?: number; z?: number; mode: "set" | "add" }
@@ -20,6 +21,7 @@ export type Action =
   | { type: "camera"; distance?: number; fov?: number }
   | { type: "background"; mode: "transparent" | "solid"; color?: string }
   | { type: "light"; name: LightId }
+  | { type: "pose"; name: string }
   | { type: "select"; asset: string }
   | { type: "export"; size: ExportSize };
 
@@ -103,6 +105,9 @@ export function validateAction(raw: unknown, assetIds: readonly string[]): Actio
       const l = LIGHTS.find((q) => q.id === raw.name);
       return l ? { type: "light", name: l.id } : t('act.unkLight', { v: String(raw.name) });
     }
+    case "pose":
+      if (raw.name === "none") return { type: "pose", name: "" };
+      return typeof raw.name === "string" && POSE_IDS.includes(raw.name) ? { type: "pose", name: raw.name } : t('act.unkPose', { v: String(raw.name) });
     case "select":
       return typeof raw.asset === "string" && assetIds.includes(raw.asset) ? { type: "select", asset: raw.asset } : t('act.noAsset', { v: String(raw.asset) });
     case "export":
@@ -157,6 +162,9 @@ export function applyActions(state: SceneState, actions: readonly Action[]): App
       case "light":
         s = { ...s, light: a.name };
         break;
+      case "pose":
+        s = { ...s, pose: a.name };
+        break;
       case "select":
         s = { ...s, assetId: a.asset };
         break;
@@ -180,6 +188,8 @@ const ACTION_LABEL = (a: Action): string => {
       return a.mode === 'solid' ? t('act.dBgSolid', { v: a.color ?? '' }) : t('act.dBgNone');
     case "light":
       return t('act.dLight', { v: LIGHTS.find((l) => l.id === a.name)!.label });
+    case "pose":
+      return t('act.dPose', { v: POSES.find((q) => q.id === a.name)?.label ?? t('w3.rest') });
     case "select":
       return t('act.dAsset', { v: a.asset });
     case "export":

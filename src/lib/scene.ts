@@ -26,6 +26,8 @@ export type SceneState = {
   tint: string;
   /** 마스코트 표정(face.ts 의 FACES id). 표정 부품이 없는 파일에는 쓰이지 않음 */
   face: string;
+  /** 고정 자세(poses.ts 의 id). 빈 문자열이면 기본 자세. 뼈 있는 마스코트에만 쓰임 */
+  pose: string;
 };
 
 export const LIMITS = {
@@ -75,6 +77,7 @@ export const DEFAULT_STATE: SceneState = {
   pan: { x: 0, y: 0 },
   tint: "",
   face: "smile",
+  pose: "",
 };
 
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));

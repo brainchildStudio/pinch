@@ -31,10 +31,10 @@ export const planScene = () => ({ agentCalls: 1, renders: 0, minutes: toMinutes(
 export const stepsBeforePick = (steps: StepId[]) => steps.slice(0, steps.indexOf('pick') + 1)
 export const stepsAfterPick = (steps: StepId[]) => steps.slice(steps.indexOf('pick') + 1)
 
-export type Target = 'angle' | 'camera' | 'bg' | 'light' | 'asset' | 'export'
+export type Target = 'angle' | 'camera' | 'bg' | 'light' | 'asset' | 'pose' | 'export'
 
 /** 장면 동작이 건드리는 오른쪽 구역(화면에서 반짝일 곳). 중복 없이 */
 export function actionTargets(actions: readonly Action[]): Target[] {
-  const map: Record<Action['type'], Target> = { rotate: 'angle', preset: 'angle', camera: 'camera', background: 'bg', light: 'light', select: 'asset', export: 'export' }
+  const map: Record<Action['type'], Target> = { rotate: 'angle', preset: 'angle', camera: 'camera', background: 'bg', light: 'light', select: 'asset', pose: 'pose', export: 'export' }
   return [...new Set(actions.map((a) => map[a.type]))]
 }

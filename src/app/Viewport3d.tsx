@@ -2,8 +2,9 @@ import { t } from '../i18n'
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type MutableRefObject, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, Lightformer, PerspectiveCamera, useGLTF } from '@react-three/drei'
+import { resolvePose } from '../lib/poses.ts'
 import { availableFaces, faceVisibility, type FaceId } from '../lib/face.ts'
-import { ACESFilmicToneMapping, AnimationMixer, Box3, CanvasTexture, Color, LinearSRGBColorSpace, MathUtils, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial as StdMat, Object3D, Vector2, Vector3, type AnimationAction, type BufferAttribute, type Material, type Mesh, type MeshStandardMaterial, NoToneMapping, type PerspectiveCamera as Cam, SRGBColorSpace } from 'three'
+import { ACESFilmicToneMapping, AnimationMixer, Euler, Quaternion, Box3, CanvasTexture, Color, LinearSRGBColorSpace, MathUtils, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial as StdMat, Object3D, Vector2, Vector3, type AnimationAction, type BufferAttribute, type Material, type Mesh, type MeshStandardMaterial, NoToneMapping, type PerspectiveCamera as Cam, SRGBColorSpace } from 'three'
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js'
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { dragPan, dragRotation } from '../lib/gizmo.ts'
@@ -198,8 +199,13 @@ function Model({ url, state, finish, anim, onLoaded, onClips, onFaces, onAnimTim
   }, [obj, names, state.face])
   useEffect(() => () => void mixer.stopAllAction(), [mixer])
 
+  const clipNames = useMemo(() => clips.map((c) => c.name), [clips])
+  const poseRef = useRef(resolvePose(state.pose, clipNames))
+  poseRef.current = resolvePose(state.pose, clipNames)
   useFrame((_, dt) => {
-    const a = animRef.current
+    const pose = animRef.current.clip ? null : poseRef.current
+    // 고정 자세는 클립 한 프레임을 얼린 것. 재생 중인 클립이 있으면 그쪽이 먼저
+    const a: AnimState = pose ? { clip: pose.clip, time: pose.time, playing: false } : animRef.current
     const cur = actionRef.current
     if (!a.clip) {
       if (cur) {
@@ -228,6 +234,25 @@ function Model({ url, state, finish, anim, onLoaded, onClips, onFaces, onAnimTim
     } else {
       action.time = a.time
       mixer.update(0)
+    }
+    if (pose) {
+      // 믹서는 시각이 그대로면 뼈를 다시 쓰지 않는다. 내가 쓴 값이 그대로 남아 있으면 저장해 둔 기준에서 다시 계산한다
+      for (const [name, deg3] of Object.entries(pose.bones ?? {})) {
+        const bone = obj.getObjectByName(name)
+        if (!bone || !deg3) continue
+        const mine = bone.userData.poseQ as { base: Quaternion; out: Quaternion } | undefined
+        const base = mine && bone.quaternion.equals(mine.out) ? mine.base : bone.quaternion.clone()
+        const out = base.clone().multiply(new Quaternion().setFromEuler(new Euler(deg(deg3[0]), deg(deg3[1]), deg(deg3[2]))))
+        bone.quaternion.copy(out)
+        bone.userData.poseQ = { base, out }
+      }
+      const hips = obj.getObjectByName('Hips')
+      if (hips) {
+        const mine = hips.userData.poseY as { base: number; out: number } | undefined
+        const base = mine && hips.position.y === mine.out ? mine.base : hips.position.y
+        hips.position.y = base + (pose.lift ?? 0)
+        hips.userData.poseY = { base, out: hips.position.y }
+      }
     }
   })
 

@@ -13,6 +13,7 @@ import { MAX_SCENES, addVersion, finishOf, lastAi, scenesOf, versionsOf, type Li
 import { applyPreset, makePreset, readPresets, stripLocked, MAX_PRESETS, type PresetStore } from '../lib/presets.ts'
 import { groupKeyOf } from '../lib/history.ts'
 import { BACKGROUND_SWATCHES, TINT_SWATCHES } from '../lib/palette.ts'
+import { availablePoses } from '../lib/poses.ts'
 import { DEFAULT_FACE_ID, FACES, type FaceId } from '../lib/face.ts'
 import { CHAR_FINISHES, DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, hqFileName, matchPreset, readState, wrapDegrees, type ExportSize, type PresetId, type SceneState } from '../lib/scene.ts'
 import './theme.css'
@@ -313,6 +314,7 @@ function Workbench() {
   const onApply = (actions: Action[]) => {
     lightUp(actionTargets(actions))
     const r = applyActions(state, actions)
+    if (actions.some((a) => a.type === 'pose')) setAnim(NO_ANIM)
     const next = enforce(r.state)
     commit(() => next)
     recordRef.current('ai', actions.length ? `${describeAction(actions[0])}${actions.length > 1 ? ` +${actions.length - 1}` : ''}` : 'AI', next, state)
@@ -1141,11 +1143,25 @@ function Workbench() {
                   </div>
                 </Sec>
               )}
+              {isChar && availablePoses(clips.map((c) => c.name)).length > 0 && (
+                <Sec title={t('w3.pose')} target="pose">
+                  <div className="k3-seg is-wrap" role="group" aria-label={t('w3.pose')} data-testid="pose-row">
+                    {[{ id: '', label: t('w3.rest') }, ...availablePoses(clips.map((c) => c.name))].map((p) => {
+                      const on = !anim.clip && state.pose === p.id
+                      return (
+                        <button key={p.id} type="button" aria-pressed={on} className={on ? 'is-on' : ''} data-pose={p.id} onClick={() => { setAnim(NO_ANIM); onChange({ pose: p.id }) }}>
+                          {p.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </Sec>
+              )}
               {isChar && clips.length > 0 && (
                 <Sec title={t('w3.anim')}>
                   <div className="k3-seg is-wrap" role="group" aria-label={t('w3.clips')}>
                     {[{ name: '', label: t('w3.rest') }, ...clips.map((c) => ({ name: c.name, label: c.name }))].map((c) => (
-                      <button key={c.name} type="button" aria-pressed={(anim.clip ?? '') === c.name} className={(anim.clip ?? '') === c.name ? 'is-on' : ''} onClick={() => setAnim(c.name ? { clip: c.name, time: 0, playing: true } : NO_ANIM)}>
+                      <button key={c.name} type="button" aria-pressed={(anim.clip ?? '') === c.name} className={(anim.clip ?? '') === c.name ? 'is-on' : ''} onClick={() => { setAnim(c.name ? { clip: c.name, time: 0, playing: true } : NO_ANIM); if (state.pose) onChange({ pose: '' }) }}>
                         {c.label}
                       </button>
                     ))}
