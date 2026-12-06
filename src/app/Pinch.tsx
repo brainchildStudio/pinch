@@ -11,7 +11,7 @@ import { useHistory } from '../lib/useHistory.ts'
 import { groupKeyOf } from '../lib/history.ts'
 import { BACKGROUND_SWATCHES, TINT_SWATCHES } from '../lib/palette.ts'
 import { DEFAULT_FACE_ID, FACES, type FaceId } from '../lib/face.ts'
-import { CHAR_FINISHES, DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, matchPreset, readState, wrapDegrees, type ExportSize, type PresetId, type SceneState } from '../lib/scene.ts'
+import { CHAR_FINISHES, DEFAULT_STATE, EXPORT_SIZES, FINISHES, LIGHTS, LIMITS, PRESETS, exportFileName, hqFileName, matchPreset, readState, wrapDegrees, type ExportSize, type PresetId, type SceneState } from '../lib/scene.ts'
 import './theme.css'
 import './kit.css'
 import './wk.css'
@@ -19,6 +19,7 @@ import './wk3.css'
 import { Icon } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
 import { AiPane, CheckList, Num, Sec, useBridge } from './Wk3Parts'
+import { HqRender } from './HqRender'
 import { ViewGizmo } from './ViewGizmo'
 import { Viewport3d, type AnimState, type ClipInfo, type ViewportHandle } from './Viewport3d'
 
@@ -485,6 +486,19 @@ function Workbench() {
       <Button block icon="download" disabled={!asset || busy} onClick={() => void doExport(size, fileName)} data-testid="export-btn">
         {t('w3.exportPng')}
       </Button>
+      <HqRender
+        state={state}
+        size={size}
+        fileName={hqFileName(state.assetId, r)}
+        disabled={!asset || busy || !url}
+        bridge={bridge}
+        onRecheck={recheck}
+        handleRef={handleRef}
+        prepare={async () => {
+          await waitLoaded(url!)
+          await rafs(3)
+        }}
+      />
       <span className="k3-hint">{t('w3.batchHint')}</span>
       <div className="k3-seg is-multi" role="group" aria-label={t('w3.batchAngles')}>
         {PRESETS.map((p) => (

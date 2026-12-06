@@ -918,3 +918,37 @@ html.thumb .pinch-app {
 .k-wk .k-wk-imp button.k3-bcopy:disabled {
   opacity: 0.4;
 }
+
+/* 고퀄 렌더 */
+.k-w3 .k3-hint.is-err {
+  color: var(--err);
+}
+.pinch-app .k-modal.k3-hqm {
+  width: min(920px, calc(100vw - 32px));
+}
+.pinch-app .k3-hqcmp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.pinch-app .k3-hqcmp figure {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.pinch-app .k3-hqcmp figcaption {
+  font-size: var(--fs-xs);
+  color: var(--tx-80);
+}
+.pinch-app .k3-hqimg {
+  aspect-ratio: 1;
+  border-radius: var(--r-l);
+  overflow: hidden;
+  background: repeating-conic-gradient(#555 0 25%, #333 0 50%) 0 0 / 12px 12px;
+}
+.pinch-app .k3-hqimg img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
