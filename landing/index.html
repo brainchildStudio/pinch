@@ -206,6 +206,8 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;bac
 .crew{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap)}
 .pal{cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:var(--r);background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow);padding:10px 10px 18px;display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 8px}
 .pal .pod{grid-column:1/-1;height:clamp(150px,15vw,200px);border-radius:calc(var(--r) - 8px);background:var(--well);display:grid;place-items:center;margin-bottom:16px;overflow:hidden}
+/* 줄 높이를 상자에 고정해야 78% 가 상자 기준으로 잡혀 가운데 놓임 */
+.pal .pod{grid-template-rows:100%;grid-template-columns:100%}
 .pal img{height:78%;width:auto;transition:transform .3s ease-out}
 .pal:hover img{transform:translateY(-4px)}
 .pal.boing img{animation:press .35s ease-out both}
