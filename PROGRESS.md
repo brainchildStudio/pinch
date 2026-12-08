@@ -32,7 +32,7 @@
 - 전후 비교: `docs/shots/ai-icons/before-after.png` (요청 3개 x 에이전트 2개). 점검 한계: 상자는 회전을 무시한 대략치라 모양이 실제로 예쁜지는 못 가림
 
 ## 12-06 독립 결정 (킬른에서 넘어옴)
-- 사용자 결정: 3D 는 킬른 작업대가 아니라 이 레포에서 독립 제품으로. 이름 **Pinch(핀치)** (빚기 핀치 → 굽기 킬른). 상표·도메인 확인 전, 레포 이름 변경(watiya/clay-studio → pinch)도 아직.
+- 사용자 결정: 3D 는 킬른 작업대가 아니라 이 레포에서 독립 제품으로. 이름 **Pinch(핀치)** (빚기 핀치 → 굽기 킬른). 상표·도메인 확인 전, 레포 이름 변경(clay-studio → pinch)도 아직.
 - 킬른에서만 자란 것(bench3d: tint·face·gizmo·groups·checks·actions·bridge·devModels, Wk3·Viewport3d·ViewGizmo, 샘플 마스코트 다섯)을 이쪽으로 되가져올 후보. 인계 `.omc/handoffs/from-kiln-1206.md`.
 - 킬른 미커밋 아이콘 교체분: **Hunyuan 종만 가져옴**, 하네스 아이콘 12개 교체분은 버림. 아이콘은 puffy(풍선 결)로 새로 그림.
 
@@ -146,5 +146,5 @@
 - 남은 흠: 집 뒷면 민벽, 지갑 덮개 조금 짧음, 송금 화살대 끝 작은 점, 돼지 동전 구멍이 정면에서 잘 안 보임.
 
 ## 12-07 레포 옮김
-- 킬른처럼 watiya/clay-studio 를 조직 brainchildStudio 로 옮기고 이름을 pinch 로 바꿈(비공개). 원격 `git@github-personal:brainchildStudio/pinch.git`. 로컬 폴더 이름은 그대로.
+- 킬른처럼 clay-studio 를 조직 brainchildStudio 로 옮기고 이름을 pinch 로 바꿈. 로컬 폴더 이름은 그대로.
 - 소개 페이지 `landing/` 은 Vercel 프로젝트 pinch-landing(루트 landing/), https://pinch.brainchild.studio .

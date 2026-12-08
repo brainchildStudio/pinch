@@ -5,7 +5,7 @@
 하네스(lab/ai-design-harness)의 클레이 아이콘을 크게 키운 판이라고 생각하면 된다.
 
 ## 사용자 결정
-- 위치: 새 레포 `~/Works_jiyu/lab/clay-studio` (개인 레인, `new-project` 스킬 규약: git init, 리모트 `git@github-personal:watiya/clay-studio.git`, 비공개 레포). 커밋 전 `git config user.email` 이 watiya noreply 인지 확인.
+- 위치: 새 레포 `clay-studio` (개인 레인, 비공개 레포). 커밋 전 `git config user.email` 이 개인 noreply 인지 확인.
 - 화면: 이전 샘플 의 편집기 짜임(Editor*.tsx, figma-screens.md: 왼쪽 목록, 가운데 3D, 오른쪽 설정, AI 패널)만 가져오고, 색·글꼴·모양은 하네스 토큰(`lab/ai-design-harness/src/tokens/`, `src/styles.css`)으로 새로 입힌다. 샘플 코드·그림·SVG 를 그대로 복사하지 않는다. 레포·화면·커밋 어디에도 참고 키트 이름을 쓰지 않는다.
 - AI: 둘 다. (1) 말로 장면 조작 (2) 새 아이콘 생성.
 - 캐릭터: 있는 것부터.
@@ -13,12 +13,11 @@
 ## 자산 (복사해서 `public/models/` 에)
 | 캐릭터 | 원본 |
 |---|---|
-| 붐치 | `~/Works_jiyu/lab/app-ideas/boomchi-v2/3d/boomchi-direct.glb` (6차, 정본) |
-| 호치 | `~/Works_team/brainchild-dandi-busan/public/models/hochi-v1.glb` (리그 판. 개인 `lab/app-ideas/boomchi-v2/3d/hochi/hochi.glb` 와 비교해 나은 쪽) |
-| 솔치 | `~/Works_jiyu/lab/app-ideas/boomchi-v2/3d/solchi/solchi.glb` (사용자가 말한 「산치」는 기록에 없어 솔치로 봄) |
-| 멘치 | `~/Works_team/brainchild-dandi-busan/public/models/menchi-v3.glb` |
-| 단디 | `~/Works_team/brainchild-dandi-busan/public/models/dandi-v1.glb` |
-팀 레포(`~/Works_team/**`)는 읽기·복사만. 절대 고치거나 커밋하지 않는다.
+| 붐치 | 개인 3D 자산 (6차, 정본) |
+| 호치 | 리그 판 |
+| 솔치 | 개인 3D 자산 (사용자가 말한 「산치」는 기록에 없어 솔치로 봄) |
+| 멘치 | v3 |
+| 단디 | v1 |
 
 클레이 아이콘 12개: `lab/ai-design-harness/tools/clay/icons/*.json` + 빌더 `tools/clay/blender/clay_build.py` + 토큰 `tools/clay/clay-tokens.json` (presets.personal.clay). Blender 는 `/opt/homebrew/bin/blender` 헤드리스. `build_icon(icon, T)` 로 만든 뒤 glTF(.glb)로 내보내는 스크립트를 이 레포 `scripts/` 에 둔다(하네스 레포는 고치지 않는다, exec 로 불러 쓴다). 재질 색이 glb 에 살아 있는지 확인. 결 셋(clay·gloss·glass) 중 clay 는 필수, 나머지는 되면.
 

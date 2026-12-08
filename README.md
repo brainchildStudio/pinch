@@ -12,7 +12,8 @@ pnpm bridge   # AI 브리지 http://127.0.0.1:8787 (AI 패널을 쓸 때만)
 ```
 
 브리지는 로컬 `claude -p` 와 `codex exec` 를 띄운다. API 키는 쓰지 않는다. 새 아이콘은 Blender 헤드리스(`/opt/homebrew/bin/blender`)와 하네스 빌더가 필요하다.
-환경변수: `HARNESS`(하네스 위치, 기본 `~/Works_jiyu/lab/ai-design-harness`), `BLENDER`, `BRIDGE_PORT`.
+환경변수: `HARNESS`(하네스 레포 위치, 새 아이콘 생성에 필수), `BLENDER`, `BRIDGE_PORT`.
+브리지는 Host 가 `127.0.0.1:포트` 나 `localhost:포트` 인 요청만, Origin 은 localhost 나 127.0.0.1 만 받고, POST 는 `application/json` 이나 `application/octet-stream` 만 받는다.
 
 ## 확인
 

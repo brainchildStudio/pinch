@@ -1,8 +1,7 @@
 // 하네스의 클레이 아이콘 12개를 결별 .glb 와 썸네일로 내보낸다. 결과는 public/models/icons/ 와 public/models/icons.json.
-// 사용: pnpm icons   (HARNESS 환경변수로 하네스 위치를 바꿀 수 있다)
+// 사용: HARNESS=<하네스 레포 위치> pnpm icons   (HARNESS 필수)
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
 // 12-07 부터 기본 아이콘은 Fable 로 빚은 판(.omc/samples/blender-hand/fable)이 정본이다. 덮어쓰지 않게 FORCE=1 일 때만 돈다.
@@ -11,7 +10,11 @@ if (process.env.FORCE !== "1") {
   process.exit(0);
 }
 
-const HARNESS =process.env.HARNESS ?? join(homedir(), "Works_jiyu/lab/ai-design-harness");
+const HARNESS = process.env.HARNESS;
+if (!HARNESS) {
+  console.error("HARNESS 환경변수가 필요해요. 하네스 레포 위치를 지정해 주세요 (예: FORCE=1 HARNESS=/path/to/ai-design-harness pnpm icons)");
+  process.exit(1);
+}
 const BLENDER = process.env.BLENDER ?? "/opt/homebrew/bin/blender";
 const root = resolve(import.meta.dirname, "..");
 const iconDir = join(HARNESS, "tools/clay/icons");

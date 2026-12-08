@@ -2,7 +2,6 @@
 // 실행: pnpm bridge   (기본 포트 8787, 이 PC 안에서만 받는다)
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENTS, askAgent, isInstalled, run, type AgentId } from "./agents.ts";
 import { iconPrompt, reviewPrompt, scenePrompt, type AssetBrief, type Variant } from "./prompts.ts";
@@ -14,10 +13,11 @@ import { readGenerated, removeGenerated } from "./generated.ts";
 import type { SceneState } from "../src/lib/scene.ts";
 import { HQ_DIR, exclusive, renderHq } from "./hq.ts";
 import { parseHqRequest } from "../src/lib/render-config.ts";
+import { guardRequest, originAllowed } from "./guard.ts";
 import { CONVERTED, defaultInbox, ensureInbox, pendingBlends, resolveInside, safeName, scanInbox, shortPath } from "./inbox.ts";
 
 const PORT = Number(process.env.BRIDGE_PORT ?? 8787);
-const HARNESS = process.env.HARNESS ?? join(homedir(), "Works_jiyu/lab/ai-design-harness");
+const HARNESS = process.env.HARNESS ?? "";
 const BLENDER = process.env.BLENDER ?? "/opt/homebrew/bin/blender";
 const INBOX = resolve(defaultInbox());
 const root = resolve(import.meta.dirname, "..");
@@ -59,7 +59,11 @@ const MAX_FIXES = PLAN_MAX_FIXES;
 const reviewDir = join(genDir, "review");
 /** 에이전트 전용 시점. 에디터의 카메라와 상관없이 Blender 가 따로 찍는다 */
 const AGENT_VIEWS = ["front", "three", "side"];
-const BLENDER_ARGS = ["--harness", HARNESS];
+/** 새 아이콘은 하네스 빌더가 필요하다. HARNESS 가 없으면 이유를 알려 주고 멈춘다 */
+const harnessArgs = (): string[] => {
+  if (!HARNESS) throw new Error("HARNESS 환경변수가 필요해요. 하네스 레포 위치를 지정해 주세요 (예: HARNESS=/path/to/ai-design-harness pnpm bridge)");
+  return ["--harness", HARNESS];
+};
 
 type Round = { n: number; sheet: string; issues: string[]; ok: boolean };
 type Step = (s: string, step?: StepId) => void;
@@ -70,7 +74,7 @@ async function renderSheet(def: Record<string, unknown>, id: string, n: number):
   const defPath = join(reviewDir, `${id}-r${n}.json`);
   const sheet = join(reviewDir, `${id}-r${n}-sheet.png`);
   writeFileSync(defPath, JSON.stringify(def));
-  const r = await run(BLENDER, ["-b", "--python", join(root, "scripts/blender_export.py"), "--", ...BLENDER_ARGS, "--icon", defPath, "--out", reviewDir, "--name", `${id}-r${n}`, "--views", ...AGENT_VIEWS, "--viewpx", "512", "--sheet", sheet], { timeoutMs: 240_000 });
+  const r = await run(BLENDER, ["-b", "--python", join(root, "scripts/blender_export.py"), "--", ...harnessArgs(), "--icon", defPath, "--out", reviewDir, "--name", `${id}-r${n}`, "--views", ...AGENT_VIEWS, "--viewpx", "512", "--sheet", sheet], { timeoutMs: 240_000 });
   rmSync(defPath, { force: true });
   for (const v of AGENT_VIEWS) rmSync(join(reviewDir, `${id}-r${n}-${v}.png`), { force: true });
   if (r.code !== 0 || !r.stdout.includes("CLAYSHEET")) throw new Error(`검토용 그림 실패: ${(r.stderr || r.stdout).trim().slice(-300)}`);
@@ -112,6 +116,7 @@ type IconBody = { agent: AgentId; prompt: string; existingIds: string[]; style?:
 
 /** 새 아이콘 1단계. 후보가 1개면 바로 끝까지, 2~3개면 후보마다 미리보기 시트를 만들어 두고 고르기를 기다린다 */
 async function iconJob(body: IconBody, setStage: Step) {
+  harnessArgs();
   const style: IconStyle = body.style === "puffy" ? "puffy" : "clay";
   const review = body.review !== false;
   const count = Math.min(3, Math.max(1, Math.round(Number(body.candidates ?? 1)) || 1));
@@ -133,7 +138,7 @@ async function iconJob(body: IconBody, setStage: Step) {
     setStage(`후보 ${i + 1}/${good.length} 미리보기 그리는 중`, "preview");
     const defPath = join(dir, `c${i}.json`);
     writeFileSync(defPath, JSON.stringify(w.def));
-    const r = await run(BLENDER, ["-b", "--python", join(root, "scripts/blender_export.py"), "--", ...BLENDER_ARGS, "--icon", defPath, "--out", dir, "--name", `c${i}`, "--views", ...AGENT_VIEWS, "--viewpx", "384", "--sheet", join(dir, `c${i}-sheet.png`), "--glb", join(dir, `c${i}.glb`)], { timeoutMs: 240_000 });
+    const r = await run(BLENDER, ["-b", "--python", join(root, "scripts/blender_export.py"), "--", ...harnessArgs(), "--icon", defPath, "--out", dir, "--name", `c${i}`, "--views", ...AGENT_VIEWS, "--viewpx", "384", "--sheet", join(dir, `c${i}-sheet.png`), "--glb", join(dir, `c${i}.glb`)], { timeoutMs: 240_000 });
     rmSync(defPath, { force: true });
     for (const v of AGENT_VIEWS) rmSync(join(dir, `c${i}-${v}.png`), { force: true });
     const base = `/models/generated/candidates/${batchId}`;
@@ -210,7 +215,7 @@ async function finishIcon(agent: AgentId, prompt: string, w: Written, existingId
   writeFileSync(defPath, JSON.stringify(def, null, 2));
   const r = await run(
     BLENDER,
-    ["-b", "--python", join(root, "scripts/blender_export.py"), "--", ...BLENDER_ARGS, "--icon", defPath, "--out", genDir, "--name", id, "--finishes", "clay", "gloss", "glass", "--thumb", join(genDir, `${id}.png`), "--maxkb", "600"],
+    ["-b", "--python", join(root, "scripts/blender_export.py"), "--", ...harnessArgs(), "--icon", defPath, "--out", genDir, "--name", id, "--finishes", "clay", "gloss", "glass", "--thumb", join(genDir, `${id}.png`), "--maxkb", "600"],
     { timeoutMs: 240_000 },
   );
   if (r.code !== 0 || !r.stdout.includes("CLAYEXPORT")) throw new Error(`Blender 실패: ${(r.stderr || r.stdout).trim().slice(-400)}`);
@@ -287,9 +292,12 @@ const readBody = (req: IncomingMessage): Promise<unknown> =>
   });
 
 createServer(async (req, res) => {
-  // 이 PC 의 화면(localhost)만 허용한다.
+  // 이 PC 의 화면(localhost)만 허용한다. Host, Origin, 본문 형식이 어긋나면 일을 시작하기 전에 막는다.
+  res.setHeader("vary", "origin");
+  const rejected = guardRequest(req, PORT);
+  if (rejected) return send(res, rejected.code, { error: rejected.error });
   const origin = req.headers.origin ?? "";
-  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+  if (originAllowed(origin)) {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("access-control-allow-headers", "content-type, x-pinch-hq");
     res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
@@ -299,7 +307,7 @@ createServer(async (req, res) => {
   try {
     if (req.method === "GET" && url.pathname === "/api/health") {
       const [claude, codex] = await Promise.all([isInstalled("claude"), isInstalled("codex")]);
-      return send(res, 200, { ok: true, agents: { claude, codex }, blender: existsSync(BLENDER), harness: existsSync(join(HARNESS, "tools/clay/blender/clay_build.py")) });
+      return send(res, 200, { ok: true, agents: { claude, codex }, blender: existsSync(BLENDER), harness: !!HARNESS && existsSync(join(HARNESS, "tools/clay/blender/clay_build.py")) });
     }
     if (req.method === "GET" && url.pathname === "/api/inbox") {
       ensureInbox(INBOX);
