@@ -29,6 +29,7 @@ await page.route("**/api/jobs/jobx", (r) => r.fulfill({ contentType: "applicatio
 async function ai(text: string, raw: string) {
   nextRaw = raw;
   await page.getByTestId("tab-ai").click();
+  await page.getByRole("button", { name: "보조 도구" }).click();
   await page.locator(".k3-compose textarea").fill(text);
   await page.getByTestId("ai-send").click();
   await page.waitForSelector('[data-testid="ai-confirm"]');

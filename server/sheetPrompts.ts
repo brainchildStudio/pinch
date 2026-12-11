@@ -1,0 +1,144 @@
+import { viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
+
+// 시트 먼저 흐름에 쓰는 글. 규칙은 docs/sheet-rules.md. 순수 함수라 테스트할 수 있다. 결 문장은 하네스 tools/clay/refs/prompts/clay/*.txt 를 따랐다.
+
+/** GPT 그림: 한 장에 정면, 3/4, 옆 세 시점. 바탕은 흰색이고 그림자는 없다(겹침 점수를 재야 해서) */
+export function sheetPrompt(request: string): string {
+  return `Create ONE image: a model sheet of a simple clay 3D icon. The SAME single object is drawn three times side by side in one wide landscape image (3:2), in three equal columns with the same scale and the same height, each object centered in its own column, no overlap between columns. Left to right: (1) straight front view, (2) three-quarter view turned about 35 degrees, (3) pure side view turned 90 degrees. The object is identical in all three, only the viewing angle changes. Camera at about eye level (a few degrees above), no perspective exaggeration.
+
+Material and look: soft matte clay like hand-modelled polymer clay, tiny fingerprint softness, no gloss, rounded chunky forms, minimal decoration, gentle soft light from upper left front. The attached pictures only show the clay material, palette and softness (each shows a different single object from one angle); do NOT copy their objects or their layout.
+Palette: if the request names a color for a part, use that color for that part. Every other part uses these role colors (flat): primary = lavender #a495f0 (shade #7b69c6), secondary = pink #cd87d1, neutral = light grey #c4c4c4, white = off-white #f4f4f4.
+Background: pure flat white #ffffff everywhere, NO ground shadow, no floor line, no column dividers, no labels. No text, no letters, no numbers, no logo, no sparkles, no hands, no characters, no faces (unless the object itself is a face). Each object fills about 70 percent of the image height.
+Save the PNG into the current directory as sheet.png.
+
+Object: ${request}`
+}
+
+/** 캐릭터 시트: 다섯 방향 한 줄, 웜 오프화이트 바탕. 첨부 순서는 (확정 그림) + 시리즈 참고 + 배치 그림(맨 끝). 문장은 docs/sheet-rules.md 2절 */
+export function charSheetPrompt(request: string, hasBase: boolean): string {
+  return `Create ONE image: a character turnaround sheet. It shows ONE real felt plush doll photographed from five angles, standing in a single row in one wide landscape image, same scale, same height, feet on the same line, evenly spaced, no overlap. Left to right: (1) front, (2) three-quarter view turned to its left, (3) pure side, (4) three-quarter view turned to its right, (5) back.
+
+Attached pictures: ${hasBase ? "the FIRST picture is the approved design of this character. The front view must match it EXACTLY in proportions and silhouette. " : ""}the LAST picture is only a layout guide (five grey blobs show where the five full-body views go; do not draw the blobs, do not copy their shape). Any other pictures show sibling characters of the same series for material and style only; the new character must have its own silhouette, do not copy them.
+
+Series look: one-head-tall chunky blob body, dot or arc eyes, small mouth, pink cheeks, short thick mitten arms (never long, never bent like an elbow), round feet, a landmark-themed hat on the head, felt texture with soft fuzz.
+Rules for the five views:
+- It is the same single doll in all five; only the camera angle changes.
+- The footprint is round, so the side and back views are as plump and wide as the front.
+- The hat and decorations rotate together with the body; the side and back views show their back faces.
+- The back view has no face and no cheeks; only the arm tips and feet stick out.
+- Arms stay short and thick in every view.
+Background: one flat very light warm off-white (#f6f1ea) everywhere, no ground shadow, no floor line, no dividers. No text, no letters, no labels, no numbers, no sparkles.
+Save the PNG into the current directory as sheet.png.
+
+Character: ${request}`;
+}
+
+/** 결 기준으로 붙일 그림 이름(하네스 public/clay/ref/clay/personal/<이름>.webp). 요청한 물건과 같은 그림은 뺀다(그대로 따라 그림) */
+const STYLE_REFS: [string, RegExp][] = [
+  ["bell", /종|알림|bell/i],
+  ["piggy", /돼지|저금|pig/i],
+  ["home", /집|home|house/i],
+  ["lock", /자물쇠|잠금|lock/i],
+];
+export const pickStyleRefs = (request: string, n = 2): string[] => STYLE_REFS.filter(([, re]) => !re.test(request)).slice(0, n).map(([name]) => name);
+
+/** 첫 회차(도형 정의 방식)에 붙이는 글 */
+export const dslSheetNote = `
+## 기준 시트 (그림 첨부)
+첨부한 그림 한 장은 이 아이콘의 기준 시트입니다. 같은 물건을 왼쪽부터 정면, 3/4, 옆모습으로 그렸습니다. 정의는 이 그림의 실루엣, 비율, 부품 배치, 색 역할을 최대한 똑같이 따라야 합니다. 그림에 없는 부품은 더하지 않습니다. 정면, 3/4, 옆모습이 모두 그림과 맞아야 합니다.
+`;
+
+type ScoreIn = { views: readonly number[]; mean: number };
+const scoreLine = (kind: Kind, s: ScoreIn) => `${viewsOf(kind).map((v, i) => `${v.ko} ${s.views[i]}`).join(", ")}, 평균 ${s.mean} (1 이 완전히 같음)${kind === "char" ? ". 시트끼리 어긋나면 정면을 기준으로 삼습니다." : ""}`;
+
+const overlayGuide = `겹침 그림은 두 실루엣을 같은 크기로 맞춰 겹친 것입니다(회색 = 같이 찬 곳, 빨강 = 기준에만 있는 곳, 파랑 = 모델에만 있는 곳). 빨강은 모델에 더 채워야 할 곳, 파랑은 줄여야 할 곳입니다. 먼저 겹침 그림에서 가장 큰 어긋남부터 고치세요.`;
+const boardGuide = (kind: Kind) =>
+  kind === "char"
+    ? `첨부한 그림은 비교판입니다. 맨 윗줄은 기준 시트 다섯 방향(왼쪽부터 ${viewsOf("char").map((v) => v.ko).join(", ")}), 가운뎃줄은 지금 모델을 Blender 로 같은 각도에서 찍은 그림, 아랫줄은 겹침 그림입니다. ${overlayGuide} 각도별 윤곽 폭이 시트와 3~5% 안으로 맞아야 합니다.`
+    : `첨부한 그림은 비교판입니다. 위부터 정면, 3/4, 옆 줄이고, 왼쪽 칸은 기준 시트, 가운데 칸은 지금 모델을 Blender 로 찍은 그림, 오른쪽 칸은 겹침 그림입니다. ${overlayGuide}`;
+
+/** 시트 픽셀 실측을 글로. 눈대중 대신 이 숫자로 치수를 잡게 한다 */
+export function measureText(kind: Kind, measures: readonly (Measure | null)[]): string {
+  const lines = viewsOf(kind).flatMap((v, i) => (measures[i] ? [`- ${v.ko}: 가로/세로 ${measures[i]!.aspect}, 높이별 폭(위에서 아래로, 가장 넓은 폭 = 1) ${measures[i]!.widths.join(" ")}`] : []));
+  return lines.length ? `## 시트 실측 (픽셀로 잰 실루엣. 눈대중 대신 이 숫자를 따르세요)\n${lines.join("\n")}\n` : "";
+}
+
+/** 도형 정의 방식의 다음 회차: 비교판을 보고 정의를 고친다 */
+export function dslFixPrompt(request: string, def: string, round: number, max: number, score: ScoreIn, note: string, measures = ""): string {
+  return `당신은 클레이 3D 아이콘 모델러입니다. 아래 도형 정의로 Blender 에서 모델을 만들었고, 기준 시트와 견준 비교판을 첨부했습니다.
+
+${boardGuide("icon")}
+
+## 원래 요청
+${request}
+
+${measures}
+## 회차 ${round}/${max} 겹침 점수
+${scoreLine("icon", score)}
+${note ? `\n## 사용자 메모 (꼭 반영)\n${note}\n` : ""}
+## 지금 정의
+${def}
+
+## 답
+고친 정의 전체를 JSON 객체 하나로만 답하세요(설명, 코드펜스 없음). 형식과 규칙은 처음과 같습니다: id, name, motion, colorNote, parts. 색은 역할(primary, secondary, neutral, white)과 tone 만 쓰고 hex 는 쓰지 않습니다. 같은 id 를 씁니다. 잘 맞는 부분은 건드리지 않고, 가장 크게 어긋난 곳부터 부품 크기, 위치, 개수를 고칩니다.
+`;
+}
+
+/** Blender 파이썬 직접 방식. 돌릴 때 이 준비물이 이미 있다: bpy, bmesh, math, Vector, mat(), smooth() */
+const bpyRules = `## 환경
+- Blender 5.x 헤드리스. 장면은 이미 비어 있습니다. 모델 부품만 만드세요. 조명, 카메라, 바닥, 월드, 렌더, 내보내기는 만들지 않습니다(바깥에서 같은 조명과 같은 카메라로 정면, 3/4, 옆을 찍습니다).
+- 이미 들어 있는 것: bpy, bmesh, math, Vector(mathutils), mat(name, hex, rough=0.55, coat=0.0), smooth(obj).
+  - mat: 클레이 재질 하나. hex 는 화면 색("#53bd83"). 그림에서 본 색을 그대로 씁니다.
+  - smooth(obj): 부드러운 음영.
+- 쓸 수 있는 것: bpy.ops.mesh.primitive_*_add, bmesh, 모디파이어(Bevel, Subdivision), 곡선. 파일 읽기와 쓰기, os, sys, subprocess, open, exec, eval, 네트워크, bpy.ops.wm, 내보내기, 렌더는 금지이고 막힙니다.
+- 좌표: x 오른쪽, y 깊이(카메라는 -y 쪽에서 봅니다. 정면이 -y 를 향함), z 위. 크기는 자유(바깥에서 긴 변을 맞춥니다). 물체는 원점 근처에 만듭니다.
+- 모서리는 둥글게(Bevel 모디파이어, 세그먼트 3 이상). 부품 이름은 짧게. 그림에 없는 부품은 더하지 않습니다.
+- 치수는 눈대중으로 잡지 않습니다. 아래 「시트 실측」 숫자에서 기준 길이 하나를 1.0 으로 두고(예: 몸 반폭) 높이별 폭과 옆 두께 비율을 계산해 씁니다. 스크립트 맨 위에 그 숫자를 변수로 적습니다.
+- 부품은 따로 만들고 몸 표면의 법선 방향으로 반쯤 묻습니다(옆에서 떠 보이지 않게). 부품이 서로 닿거나 겹쳐 하나로 읽혀야 합니다.`;
+
+const charRules = `## 캐릭터 규칙
+- 실제 펠트 인형 하나를 다섯 각도에서 찍은 시트입니다. 1등신 덩어리 몸, 점이나 호 모양 눈, 작은 입, 분홍 볼, 짧고 굵은 벙어리장갑 팔(팔꿈치처럼 꺾지 않음), 둥근 발.
+- 정면 비율과 실루엣을 먼저 정확히 맞춥니다. 시트끼리 어긋나면 정면이 기준입니다.
+- 발자국이 둥글어 옆과 뒤도 정면과 같은 통통한 폭입니다(옆 두께는 정면 폭의 0.65~0.8).
+- 모자와 장식은 몸과 함께 돌아가야 하니 뒷면까지 입체로 만듭니다. 얼굴과 볼은 앞쪽(-y)에만 둡니다.`;
+
+const sheetIntro = (kind: Kind) => (kind === "char" ? `첨부한 그림은 이 캐릭터의 기준 시트로, 같은 캐릭터를 왼쪽부터 ${viewsOf("char").map((v) => v.ko).join(", ")} 순서로 한 줄에 그렸습니다` : "첨부한 그림은 이 아이콘의 기준 시트로, 같은 물건을 왼쪽부터 정면, 3/4, 옆모습으로 그렸습니다");
+const rulesOf = (kind: Kind) => (kind === "char" ? `${bpyRules}\n\n${charRules}` : bpyRules);
+
+export function bpyPrompt(request: string, kind: Kind = "icon", measures = ""): string {
+  return `당신은 Blender 모델러입니다. ${sheetIntro(kind)}. 이 그림과 실루엣, 비율, 색이 똑같은 3D 모델을 Blender 파이썬 스크립트 하나로 만드세요.
+
+${rulesOf(kind)}
+
+## 요청
+${request}
+
+${measures}
+## 답
+파이썬 코드만 \`\`\`python 코드펜스 하나에 답합니다. 설명은 코드 주석 한두 줄까지만.
+`;
+}
+
+export function bpyFixPrompt(request: string, script: string, round: number, max: number, score: ScoreIn, note: string, kind: Kind = "icon", measures = ""): string {
+  return `당신은 Blender 모델러입니다. 아래 스크립트로 모델을 만들었고, 기준 시트와 견준 비교판을 첨부했습니다.
+
+${boardGuide(kind)}
+
+${rulesOf(kind)}
+
+## 요청
+${request}
+
+${measures}
+## 회차 ${round}/${max} 겹침 점수
+${scoreLine(kind, score)}
+${note ? `\n## 사용자 메모 (꼭 반영)\n${note}\n` : ""}
+## 지금 스크립트
+\`\`\`python
+${script}
+\`\`\`
+
+## 답
+고친 스크립트 전체를 \`\`\`python 코드펜스 하나에 답합니다. 잘 맞는 부분은 그대로 두고 가장 크게 어긋난 곳부터 고칩니다.
+`;
+}

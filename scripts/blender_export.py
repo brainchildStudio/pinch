@@ -1,6 +1,7 @@
 # Blender 헤드리스: 하네스 클레이 빌더(clay_build.py)를 불러 아이콘 정의 하나를 결별 .glb 로 내보낸다.
 # blender -b --python blender_export.py -- --harness <하네스 루트> --icon <정의.json> --out <폴더> --name <파일 접두> [--finishes clay gloss glass] [--thumb <png>] [--maxkb 600]
-# 에이전트 전용 그림만: --views front three side --viewpx 512 [--sheet <png>] [--glb <glb>]
+# 에이전트 전용 그림만: --views front three side --viewpx 512 [--sheet <png>] [--glb <glb>] [--flat 1]
+#   --flat 이면 원근 없는 정면 카메라로 찍는다(시트 먼저 흐름에서 기준 시트와 견줄 때).
 #   <out>/<name>-<view>.png 를 찍고, --sheet 면 한 줄(왼쪽부터 views 순서)로 이어 붙인 시트 한 장도 만든다.
 #   --glb 면 정면 그대로의 클레이 glb 도 내보낸다(후보 화면 확인용). 에디터 카메라와는 상관없는 별도 카메라다.
 # 하네스 레포는 읽기만 한다. clay_build.py 는 exec 로 불러 쓴다.
@@ -53,6 +54,18 @@ def shrink_puffy(pivot, ratio):
             bpy.ops.object.modifier_apply(modifier=md.name)
 
 
+def flat_camera(height):
+    """시트와 견줄 때 쓰는 카메라: 원근 없는 정면, 눈높이에서 5도 위. 하네스 카메라(비스듬히 내려다봄)를 바꿔 놓는다"""
+    cam = bpy.context.scene.camera
+    for c in list(cam.constraints):
+        cam.constraints.remove(c)
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = max(g["TARGET"], height) * 1.45
+    el = math.radians(5)
+    cam.location = (0, -10 * math.cos(el), height / 2 + 10 * math.sin(el))
+    cam.rotation_euler = (math.pi / 2 - el, 0, 0)
+
+
 def export_glb(pivot, path):
     bpy.ops.object.select_all(action="DESELECT")
     for ob in descendants(pivot):
@@ -65,6 +78,8 @@ if "views" in opt:
     tokens = all_tokens["clay"]
     pivot, height = g["build_icon"](icon, tokens)
     g["build_stage"](tokens, height)
+    if "flat" in opt:
+        flat_camera(height)
     px = int(opt.get("viewpx", ["512"])[0])
     if "glb" in opt:
         export_glb(pivot, opt["glb"][0])

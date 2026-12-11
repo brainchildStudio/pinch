@@ -8,6 +8,7 @@ import type { Check } from '../lib/checks.ts'
 import type { SceneState } from '../lib/scene.ts'
 import { Icon, type IconName } from './icons'
 import { Button, Dot, Seg, Switch } from './kit'
+import { SheetFlow } from './SheetFlow'
 
 /** 접을 수 있는 구역 */
 export function Sec({ title, icon, right, children, open: init = true, target }: { title: string; icon?: IconName; right?: ReactNode; children: ReactNode; open?: boolean; target?: string }) {
@@ -106,7 +107,7 @@ export interface AiPaneProps {
 /** AI 탭. 같은 컴퓨터의 연결 프로그램이 켜져 있을 때만 쓴다. 꺼져 있으면 있는 그대로 알린다 */
 export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCreated, onPreviewCandidate }: AiPaneProps) {
   const [agent, setAgent] = useState<AgentId>('claude')
-  const [mode, setMode] = useState<'scene' | 'icon'>('scene')
+  const [mode, setMode] = useState<'sheet' | 'scene' | 'icon'>('sheet')
   const [style, setStyle] = useState<IconStyle>('clay')
   const [review, setReview] = useState(true)
   const [text, setText] = useState('')
@@ -215,6 +216,16 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
   const off = h === null
   const agentOk = h ? h.agents[agent] : false
   const iconOk = h ? h.blender && h.harness : false
+  const offNote = (
+    <div className="k3-aioff" data-testid="bridge-off">
+      <b>{t('w3.offline')}</b>
+      <p>{t('w3.offlineBody')}</p>
+      <code>pnpm bridge</code>
+      <Button small onClick={onRecheck}>
+        {t('w3.recheck')}
+      </Button>
+    </div>
+  )
   return (
     <div className="k3-ai">
       <div className="k3-ai-head">
@@ -229,13 +240,25 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
         />
         <Seg
           label={t('p.aiMode')}
-          value={mode}
-          onChange={setMode}
+          value={mode === 'sheet' ? 'sheet' : 'aux'}
+          onChange={(v) => setMode(v === 'sheet' ? 'sheet' : mode === 'sheet' ? 'scene' : mode)}
           options={[
-            { value: 'scene' as const, label: t('p.modeScene') },
-            { value: 'icon' as const, label: t('p.modeIcon') },
+            { value: 'sheet' as const, label: t('s.modeSheet') },
+            { value: 'aux' as const, label: t('s.modeAux') },
           ]}
         />
+        {mode !== 'sheet' && (
+          <Seg
+            label={t('s.modeAux')}
+            small
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: 'scene' as const, label: t('s.auxScene') },
+              { value: 'icon' as const, label: t('s.auxIcon') },
+            ]}
+          />
+        )}
         {mode === 'icon' && (
           <>
             <Seg
@@ -269,18 +292,15 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
           {h === undefined ? t('w3.checking') : off ? t('w3.offline') : agentOk ? t('w3.available') : t('w3.notFound', { name: agent === 'claude' ? 'Claude' : 'Codex' })}
         </span>
       </div>
+      {mode === 'sheet' && off ? (
+        offNote
+      ) : mode === 'sheet' ? (
+        <SheetFlow agent={agent} assetIds={assets.map((x) => x.id)} health={h} onIconCreated={onIconCreated} onPreview={onPreviewCandidate} />
+      ) : (
+        <>
       {mode === 'icon' && h && !iconOk && <p className="k-note">{t('p.noBlender')}</p>}
       <div className="k3-ailog" data-testid="ai-log">
-        {off && (
-          <div className="k3-aioff" data-testid="bridge-off">
-            <b>{t('w3.offline')}</b>
-            <p>{t('w3.offlineBody')}</p>
-            <code>pnpm bridge</code>
-            <Button small onClick={onRecheck}>
-              {t('w3.recheck')}
-            </Button>
-          </div>
-        )}
+        {off && offNote}
         {!off && log.length === 0 && <p className="k-note">{mode === 'scene' ? t('w3.aiHint') : t('p.iconHint')}</p>}
         {log.map((m) => (
           <div key={m.id} className={`k3-msg is-${m.kind}`}>
@@ -401,6 +421,8 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
           {stage ? t('w3.running') : mode === 'scene' ? t('w3.applyScene') : t('p.makeIcon')}
         </Button>
       </div>
+        </>
+      )}
     </div>
   )
 }

@@ -14,6 +14,8 @@ import type { SceneState } from "../src/lib/scene.ts";
 import { HQ_DIR, exclusive, renderHq } from "./hq.ts";
 import { parseHqRequest } from "../src/lib/render-config.ts";
 import { guardRequest, originAllowed } from "./guard.ts";
+import { bestOf, drawSheets, finishRun, isRunId, modelRun, readRun, saveUpload, type Ctx } from "./sheetflow.ts";
+import { parseModelRequest, parseSheetRequest } from "../src/lib/sheet.ts";
 import { CONVERTED, defaultInbox, ensureInbox, pendingBlends, resolveInside, safeName, scanInbox, shortPath } from "./inbox.ts";
 
 const PORT = Number(process.env.BRIDGE_PORT ?? 8787);
@@ -24,7 +26,7 @@ const root = resolve(import.meta.dirname, "..");
 const genDir = join(root, "public/models/generated");
 const genIndex = join(genDir, "index.json");
 
-type Job = { id: string; kind: "scene" | "icon" | "hq"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string; startedAt: number };
+type Job = { id: string; kind: "scene" | "icon" | "hq" | "sheet" | "model"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string; startedAt: number };
 const jobs = new Map<string, Job>();
 let seq = 0;
 
@@ -258,6 +260,8 @@ async function convertLoop() {
 void convertLoop();
 
 const hqLock = exclusive();
+const flow: Ctx = { blender: BLENDER, harness: HARNESS, root, genDir };
+const modelLock = exclusive();
 
 /** 본문을 바이트 그대로 받는다. 한도를 넘으면 끊는다 */
 const readBinary = (req: IncomingMessage, limit: number): Promise<Buffer> =>
@@ -307,7 +311,7 @@ createServer(async (req, res) => {
   try {
     if (req.method === "GET" && url.pathname === "/api/health") {
       const [claude, codex] = await Promise.all([isInstalled("claude"), isInstalled("codex")]);
-      return send(res, 200, { ok: true, agents: { claude, codex }, blender: existsSync(BLENDER), harness: !!HARNESS && existsSync(join(HARNESS, "tools/clay/blender/clay_build.py")) });
+      return send(res, 200, { ok: true, agents: { claude, codex }, blender: existsSync(BLENDER), harness: !!HARNESS && existsSync(join(HARNESS, "tools/clay/blender/clay_build.py")), sandbox: existsSync("/usr/bin/sandbox-exec") });
     }
     if (req.method === "GET" && url.pathname === "/api/inbox") {
       ensureInbox(INBOX);
@@ -368,6 +372,84 @@ createServer(async (req, res) => {
           ? startJob("scene", (s) => sceneJob(body as Parameters<typeof sceneJob>[0], s))
           : startJob("icon", (s) => iconJob({ ...(body as Parameters<typeof iconJob>[0]), existingIds: (body as { existingIds?: string[] }).existingIds ?? [] }, s));
       return send(res, 202, { id: job.id });
+    }
+    // ---- 시트 먼저 흐름 ----
+    if (req.method === "POST" && url.pathname === "/api/sheet") {
+      let r;
+      try {
+        r = parseSheetRequest(await readBody(req));
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+      if (!(await isInstalled("codex"))) return send(res, 400, { error: "codex 가 설치돼 있지 않아요" });
+      const job = startJob("sheet", (s) => drawSheets(flow, r, s));
+      return send(res, 202, { id: job.id });
+    }
+    if (req.method === "POST" && url.pathname === "/api/sheet/upload") {
+      try {
+        return send(res, 200, { url: await saveUpload(flow, await readBinary(req, 20 * 1024 * 1024)) });
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+    }
+    if (req.method === "POST" && url.pathname === "/api/model") {
+      const body = (await readBody(req)) as { runId?: string; existingIds?: string[] };
+      let r;
+      try {
+        r = parseModelRequest(body);
+        if (body.runId !== undefined && !isRunId(body.runId)) throw new Error("run 번호가 올바르지 않아요");
+        if (body.runId) readRun(flow, body.runId);
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+      const release = modelLock();
+      if (!release) return send(res, 409, { error: "busy" });
+      const taken = [...(body.existingIds ?? []), ...readGenerated(genDir).map((g) => g.id)];
+      let runId = body.runId ?? "";
+      const job = startJob("model", async (s) => {
+        try {
+          const run = await modelRun(flow, r, body.runId, taken, s, (id) => (runId = id));
+          return { run, best: bestOf(run) };
+        } finally {
+          release();
+        }
+      });
+      // 새 작업이면 run 번호가 곧 정해진다(회차가 끝날 때마다 GET /api/runs/<번호> 로 볼 수 있음)
+      for (let i = 0; i < 20 && !runId; i++) await new Promise((ok) => setTimeout(ok, 50));
+      return send(res, 202, { id: job.id, runId });
+    }
+    if (req.method === "POST" && url.pathname === "/api/model/finish") {
+      const body = (await readBody(req)) as { runId?: string; round?: number; existingIds?: string[] };
+      if (!isRunId(body.runId) || !Number.isInteger(body.round)) return send(res, 400, { error: "runId 와 round 가 필요해요" });
+      try {
+        readRun(flow, body.runId);
+      } catch (e) {
+        return send(res, 400, { error: e instanceof Error ? e.message : String(e) });
+      }
+      const taken = [...(body.existingIds ?? []), ...readGenerated(genDir).map((g) => g.id)];
+      const run = readRun(flow, body.runId);
+      const job = startJob("model", (s) =>
+        finishRun(
+          flow,
+          body.runId!,
+          body.round!,
+          taken,
+          s,
+          async (def, colorNote) => {
+            const out = await finishIcon(run.agent, run.prompt, { def, colorNote, notes: [] }, body.existingIds ?? [], "clay", false, s);
+            return { asset: out.asset };
+          },
+          (asset) => writeFileSync(genIndex, JSON.stringify([...readGenerated(genDir), asset], null, 2)),
+        ),
+      );
+      return send(res, 202, { id: job.id });
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/api/runs/")) {
+      try {
+        return send(res, 200, readRun(flow, url.pathname.slice("/api/runs/".length)));
+      } catch (e) {
+        return send(res, 404, { error: e instanceof Error ? e.message : String(e) });
+      }
     }
     if (req.method === "GET" && url.pathname === "/api/candidates") return send(res, 200, listBatches(genDir));
     if (req.method === "DELETE" && url.pathname.startsWith("/api/candidates/")) {

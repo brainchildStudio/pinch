@@ -75,6 +75,7 @@ if (mode === "main") {
 if (mode === "ai") {
   await open();
   await page.getByTestId("tab-ai").click();
+  await page.getByRole("button", { name: "보조 도구" }).click();
   await page.waitForSelector("text=브리지 켜짐");
   // 1) 장면 조작 (Claude)
   await page.getByLabel("AI 에게 보낼 말").fill("옆모습으로 돌리고 배경은 연초록, 확대해서 1024로 내보내 줘");
@@ -90,7 +91,7 @@ if (mode === "ai") {
   await page.screenshot({ path: `${shots}/04-ai-scene.png` });
   // 2) 새 아이콘 (Codex)
   await page.getByRole("button", { name: "Codex" }).click();
-  await page.getByRole("button", { name: "새 아이콘" }).click();
+  await page.getByRole("button", { name: "도형 정의로 바로 만들기" }).click();
   await page.getByLabel("AI 에게 보낼 말").fill("노란 별 모양 배지, 가운데 흰 동그라미");
   await page.getByTestId("ai-send").click();
   await page.waitForSelector("text=새 아이콘 추가", { timeout: 400000 });

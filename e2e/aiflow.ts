@@ -22,6 +22,7 @@ const shot = (name: string) => page.screenshot({ path: `${out}/${String(++n).pad
 await page.goto(BASE);
 await page.waitForSelector('[data-asset="hochi"]');
 await page.getByTestId("tab-ai").click();
+await page.getByRole("button", { name: "보조 도구" }).click();
 await page.waitForSelector("text=사용 가능");
 
 // 형태 확인 토글(메인 뷰포트)
@@ -53,7 +54,7 @@ const flashed = await page.locator(".k-w3").first().getAttribute("data-ai-flash"
 console.log("flash", flashed);
 
 // 새 아이콘: 후보 3 + 검토
-await page.getByRole("button", { name: "새 아이콘" }).click();
+await page.getByRole("button", { name: "도형 정의로 바로 만들기" }).click();
 await page.getByLabel("AI 에게 보낼 말").fill("작은 로켓");
 await page.getByTestId("ai-send").click();
 await page.waitForSelector('[data-testid="ai-confirm"]');

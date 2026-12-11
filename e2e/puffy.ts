@@ -26,9 +26,10 @@ async function one(c: (typeof CASES)[number]) {
   await page.goto(BASE);
   await page.waitForSelector('[data-asset="hochi"]');
   await page.getByTestId("tab-ai").click();
+  await page.getByRole("button", { name: "보조 도구" }).click();
   await page.waitForSelector("text=사용 가능");
   await page.getByRole("button", { name: c.agent, exact: true }).click();
-  await page.getByRole("button", { name: "새 아이콘" }).click();
+  await page.getByRole("button", { name: "도형 정의로 바로 만들기" }).click();
   await page.getByRole("button", { name: "풍선 결" }).click();
   await page.getByLabel("AI 에게 보낼 말").fill(c.text);
   const t0 = Date.now();

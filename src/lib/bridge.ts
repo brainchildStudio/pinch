@@ -6,8 +6,8 @@ import type { SceneState } from "./scene.ts";
 
 export const BRIDGE = `http://127.0.0.1:${import.meta.env?.VITE_BRIDGE_PORT ?? 8787}`;
 export type AgentId = "claude" | "codex";
-export type Health = { ok: true; agents: Record<AgentId, boolean>; blender: boolean; harness: boolean };
-export type Job = { id: string; kind: "scene" | "icon" | "hq"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string };
+export type Health = { ok: true; agents: Record<AgentId, boolean>; blender: boolean; harness: boolean; sandbox?: boolean };
+export type Job = { id: string; kind: "scene" | "icon" | "hq" | "sheet" | "model"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string };
 
 export async function health(): Promise<Health | null> {
   try {
@@ -98,3 +98,38 @@ export async function generatedDates(): Promise<Record<string, number>> {
     return {};
   }
 }
+
+// ---- 시트 먼저 흐름 ----
+export type SheetItem = { url?: string; error?: string }
+/** GPT 그림 시트를 count 장 그린다(codex, ChatGPT 요금제 한도를 씀) */
+export const startSheet = (prompt: string, count: number, kind: Kind = 'icon', base = '') => post('/api/sheet', { prompt, count, kind, base })
+/** 내 그림(PNG, JPEG)을 시트로 올린다. 저장된 주소를 돌려준다 */
+export async function uploadSheet(file: Blob): Promise<string> {
+  const res = await fetch(`${BRIDGE}/api/sheet/upload`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file })
+  const json = (await res.json()) as { url?: string; error?: string }
+  if (!res.ok || !json.url) throw new Error(json.error ?? t('b3.bridgeResp', { n: res.status }))
+  return json.url
+}
+
+export type Method = 'dsl' | 'bpy'
+export type Kind = 'icon' | 'char'
+export type RunRound = { n: number; model?: string; board: string; views: Record<string, string>; scores: number[]; mean: number; glb: string; notes: string[] }
+export type Run = { id: string; kind?: Kind; prompt: string; agent: AgentId; method: Method; sheet: string; rounds: RunRound[]; stopped?: string }
+export type ModelOpts = { agent: AgentId; kind?: Kind; model?: string; prompt: string; method: Method; sheet: string; rounds: number; note?: string; existingIds: string[]; runId?: string }
+/** 모델링 회차를 시작한다. runId 가 있으면 그 작업에 이어서 더 돈다 */
+export async function startModel(o: ModelOpts): Promise<{ id: string; runId: string }> {
+  const res = await fetch(`${BRIDGE}/api/model`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) })
+  const json = (await res.json()) as { id?: string; runId?: string; error?: string }
+  if (!res.ok || !json.id) throw new Error(json.error ?? t('b3.bridgeResp', { n: res.status }))
+  return { id: json.id, runId: json.runId ?? '' }
+}
+export async function getRun(id: string): Promise<Run | null> {
+  try {
+    const res = await fetch(`${BRIDGE}/api/runs/${encodeURIComponent(id)}`, { cache: 'no-store' })
+    return res.ok ? ((await res.json()) as Run) : null
+  } catch {
+    return null
+  }
+}
+/** 고른 회차를 자산으로 넣는다 */
+export const startFinish = (runId: string, round: number, existingIds: string[]) => post('/api/model/finish', { runId, round, existingIds })

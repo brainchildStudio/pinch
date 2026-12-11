@@ -66,15 +66,15 @@ export function claudeResultText(stdout: string): string {
   return "";
 }
 
-/** images 가 있으면 그림 파일(PNG 경로)을 함께 보여 준다. claude 는 stream-json 입력, codex 는 -i */
-export async function askAgent(agent: AgentId, prompt: string, timeoutMs = 180_000, images: readonly string[] = []): Promise<string> {
+/** images 가 있으면 그림 파일(PNG 경로)을 함께 보여 준다. claude 는 stream-json 입력, codex 는 -i. model 이 비면 CLI 기본 모델(claude --model, codex -m) */
+export async function askAgent(agent: AgentId, prompt: string, timeoutMs = 180_000, images: readonly string[] = [], model = ""): Promise<string> {
   const dir = mkdtempSync(join(tmpdir(), "clay-agent-"));
   try {
     if (agent === "claude") {
       // 도구, 스킬, 설정(훅 포함)을 모두 끄고 글만 받는다. 중첩 실행 표시는 지운다.
       const env = { ...process.env };
       for (const k of Object.keys(env)) if (k.startsWith("CLAUDE_CODE") || k === "CLAUDECODE") delete env[k];
-      const base = ["-p", "--tools", "", "--no-session-persistence", "--disable-slash-commands", "--setting-sources", ""];
+      const base = ["-p", "--tools", "", "--no-session-persistence", "--disable-slash-commands", "--setting-sources", "", ...(model ? ["--model", model] : [])];
       if (images.length) {
         const r = await run("claude", [...base, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"], { input: claudeImageInput(prompt, images), cwd: dir, timeoutMs, env });
         const text = claudeResultText(r.stdout);
@@ -86,7 +86,7 @@ export async function askAgent(agent: AgentId, prompt: string, timeoutMs = 180_0
       return r.stdout;
     }
     const out = join(dir, "last.txt");
-    const r = await run("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", "--ephemeral", "-o", out, ...(images.length ? images.flatMap((f) => ["-i", f]) : ["-"])], { input: prompt, cwd: dir, timeoutMs });
+    const r = await run("codex", ["exec", "--skip-git-repo-check", "-s", "read-only", "--ephemeral", ...(model ? ["-m", model] : []), "-o", out, ...(images.length ? images.flatMap((f) => ["-i", f]) : ["-"])], { input: prompt, cwd: dir, timeoutMs });
     let text = "";
     try {
       text = readFileSync(out, "utf8");

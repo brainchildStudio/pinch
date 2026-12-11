@@ -1129,3 +1129,67 @@ html.thumb .pinch-app {
   animation: k3-flash 2.4s ease-out;
   border-radius: var(--r-m);
 }
+
+/* 시트 먼저 흐름(AI 탭 첫 화면) */
+.k-w3 .k3-sf {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+}
+.k-w3 .k3-sf-req {
+  display: grid;
+  gap: 6px;
+}
+.k-w3 .k3-sf-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.k-w3 .k3-sf .k3-cand img.k3-sf-sheet {
+  aspect-ratio: 3 / 2;
+}
+.k-w3 .k3-sf .k3-cand img.k3-sf-sheet.is-char {
+  aspect-ratio: 5 / 2;
+}
+.k-w3 .k3-round img.k3-sf-board.is-char {
+  aspect-ratio: 5 / 3;
+}
+.k-w3 .k3-sf-base {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-m);
+  object-fit: cover;
+}
+.k-w3 .k3-sf-model {
+  display: grid;
+  gap: 8px;
+}
+.k-w3 .k3-sf-rounds .k3-round {
+  padding: 6px;
+  border-radius: var(--r-m);
+  box-shadow: inset 0 0 0 1px var(--line-12);
+}
+.k-w3 .k3-sf-rounds .k3-round.is-best {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.k-w3 .k3-round img.k3-sf-board {
+  aspect-ratio: 1;
+}
+.k-w3 .k3-sf-field {
+  display: grid;
+  gap: 4px;
+  color: var(--tx-98);
+  font-size: 11px;
+}
+.k-w3 .k3-sf .k3-steps li.is-now:not(.is-busy) {
+  animation: none;
+}
+.k-w3 .k3-sf-more {
+  display: grid;
+  gap: 6px;
+}
+.k-w3 .k-note.is-err {
+  color: var(--err, #c0392b);
+}
