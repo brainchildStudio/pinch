@@ -45,8 +45,29 @@ export function crop(img: Img, x0: number, x1: number): Img {
   return { w, h: img.h, data }
 }
 
-/** 시트를 가로 n 칸으로 자른다 */
-export const splitPanels = (img: Img, n = 3): Img[] => Array.from({ length: n }, (_, i) => crop(img, Math.floor((img.w * i) / n), Math.floor((img.w * (i + 1)) / n)))
+/** 시트를 가로 n 칸으로 자른다. 경계는 n 등분 자리지만, 그 열에 물체가 걸려 있으면(손잡이처럼 옆으로 튀어나온 부품) 가장 가까운 빈 열 구간의 가운데로 옮긴다.
+ *  등분 자리로만 자르면 튀어나온 부품이 잘리고 옆 칸에 조각이 들어가 점수가 틀어진다(12-11 머그컵 시트). 빈 구간이 칸 폭의 0.4 안에 없으면 등분 자리 그대로 */
+export function splitPanels(img: Img, n = 3, opt: MaskOpt = {}): Img[] {
+  const cuts = Array.from({ length: n + 1 }, (_, i) => Math.floor((img.w * i) / n))
+  if (n > 1 && img.w >= n * 8) {
+    const m = rawMaskOf(img, opt)
+    const filled = new Uint8Array(img.w)
+    for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) if (m.on[y * img.w + x]) filled[x] = 1
+    const reach = Math.floor((img.w / n) * 0.4)
+    for (let i = 1; i < n; i++) {
+      const at = cuts[i]
+      if (!filled[at]) continue
+      let hit = -1
+      for (let d = 1; d <= reach && hit < 0; d++) hit = !filled[at - d] ? at - d : !filled[at + d] ? at + d : -1
+      if (hit < 0) continue
+      const dir = hit < at ? -1 : 1
+      let end = hit
+      while (end + dir > 0 && end + dir < img.w - 1 && !filled[end + dir] && Math.abs(end + dir - at) <= reach) end += dir
+      cuts[i] = Math.round((hit + end) / 2)
+    }
+  }
+  return Array.from({ length: n }, (_, i) => crop(img, cuts[i], cuts[i + 1]))
+}
 
 /** 바깥과 이어지지 않은 구멍(손잡이 안쪽 같은 곳)은 채운다 */
 function fillHoles(m: Mask): Mask {
@@ -84,6 +105,8 @@ function fillHoles(m: Mask): Mask {
 /** 알파가 있는 그림은 알파 > 96, 흰 바탕 그림은 가장자리에서 이어진 밝고 채도 낮은 영역을 바탕으로 보고 나머지가 물체 */
 export type MaskOpt = { alpha?: number; bgMin?: number; bgSat?: number; corner?: boolean; tol?: number }
 export const maskOf = (img: Img, opt: MaskOpt = {}): Mask => fillHoles(rawMaskOf(img, opt))
+/** 둘러싸인 바탕 덩어리를 구멍으로 보는 가장 작은 넓이(그림 넓이 대비) */
+const HOLE_SHARE = 0.001
 /** 구멍을 채우지 않은 마스크(색 영역 점수용: 구멍 안 바탕을 물체 색으로 세지 않게) */
 export function rawMaskOf(img: Img, opt: MaskOpt = {}): Mask {
   const { alpha = 96, bgMin = 238, bgSat = 18, corner = false, tol = 22 } = opt
@@ -141,6 +164,27 @@ export function rawMaskOf(img: Img, opt: MaskOpt = {}): Mask {
     if (y < img.h - 1) push(i + img.w)
   }
   for (let i = 0; i < n; i++) on[i] = seen[i] ? 0 : 1
+  // 물체에 둘러싸인 바탕(열쇠 고리 구멍, 손잡이 안쪽)도 뺀다. 가장자리와 이어지지 않아 위에서는 물체로 남는데, 그대로 두면 색 영역 점수가 구멍을 「흰색 부품」으로 센다.
+  // 흰 부품과 가르는 기준: 바탕색 픽셀이 이어진 덩어리가 그림의 0.1% 이상이고 그 90% 이상이 바탕과 거의 같은 색(흰 바탕은 250 이상, corner 는 차이 6 이하)
+  const strict = (i: number) => (corner ? Math.abs(img.data[i * 4] - bg[0]) <= 6 && Math.abs(img.data[i * 4 + 1] - bg[1]) <= 6 && Math.abs(img.data[i * 4 + 2] - bg[2]) <= 6 : Math.min(img.data[i * 4], img.data[i * 4 + 1], img.data[i * 4 + 2]) >= 250)
+  const minHole = Math.max(4, Math.round(n * HOLE_SHARE))
+  for (let s = 0; s < n; s++) {
+    if (seen[s] || !isBg(s)) continue
+    const comp = [s]
+    seen[s] = 1
+    let pure = 0
+    for (let k = 0; k < comp.length; k++) {
+      const i = comp[k]
+      if (strict(i)) pure++
+      const x = i % img.w
+      for (const j of [x > 0 ? i - 1 : -1, x < img.w - 1 ? i + 1 : -1, i - img.w, i + img.w])
+        if (j >= 0 && j < n && !seen[j] && isBg(j)) {
+          seen[j] = 1
+          comp.push(j)
+        }
+    }
+    if (comp.length >= minHole && pure >= comp.length * 0.9) for (const i of comp) on[i] = 0
+  }
   return { w: img.w, h: img.h, on }
 }
 

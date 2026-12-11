@@ -107,6 +107,19 @@ export type Run = { id: string; kind?: Kind; prompt: string; agent: AgentId; met
 
 const RUN_ID = /^run-[a-z0-9]+$/;
 export const isRunId = (s: unknown): s is string => typeof s === "string" && RUN_ID.test(s);
+/** 새 run 번호를 정하고 그 폴더를 만든다. 번호는 시각(ms)이라 브리지 둘이 같은 ms 에 시작하면 한 폴더에 섞여 쓴다(12-11 실제로 겹침). 폴더가 이미 있으면 다음 번호로 */
+export function claimRunId(dir: string, now = Date.now()): string {
+  mkdirSync(dir, { recursive: true });
+  for (let t = now; ; t++) {
+    const id = `run-${t.toString(36)}`;
+    try {
+      mkdirSync(join(dir, id));
+      return id;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+    }
+  }
+}
 export const readRun = (c: Ctx, id: string): Run => {
   if (!isRunId(id)) throw new Error("run 번호가 올바르지 않아요");
   const f = join(runsDir(c), id, "run.json");
@@ -204,7 +217,7 @@ const scoreIn = (r: RunRound) => ({ views: r.scores, mean: r.mean, color: r.colo
 /** 시트 칸마다 픽셀 실측을 글로(프롬프트에 붙임) */
 function measures(c: Ctx, r: Run): string {
   const kind = r.kind ?? "icon";
-  const panels = splitPanels(decodePng(readFileSync(sheetFile(c, r.sheet))), viewsOf(kind).length);
+  const panels = splitPanels(decodePng(readFileSync(sheetFile(c, r.sheet))), viewsOf(kind).length, maskOptOf(kind));
   return measureText(kind, panels.map((p) => measureMask(maskOf(p, maskOptOf(kind)), PROP_ROWS)));
 }
 
@@ -212,7 +225,7 @@ function measures(c: Ctx, r: Run): string {
 export function scoreRound(c: Ctx, r: Run, dir: string, n: number): { score: Score; round: RunRound } {
   const kind = r.kind ?? "icon";
   const ids = viewsOf(kind).map((v) => v.id);
-  const panels = splitPanels(decodePng(readFileSync(sheetFile(c, r.sheet))), ids.length);
+  const panels = splitPanels(decodePng(readFileSync(sheetFile(c, r.sheet))), ids.length, maskOptOf(kind));
   const views = ids.map((v) => decodePng(readFileSync(join(dir, `r${n}-${v}.png`))));
   const score = scoreViews(panels, views, maskOptOf(kind));
   const cell = kind === "char" ? 192 : 256;
@@ -232,8 +245,7 @@ export async function modelRun(c: Ctx, req: ModelRequest, runId: string | undefi
   let r: Run;
   if (runId) r = readRun(c, runId);
   else {
-    r = { id: `run-${Date.now().toString(36)}`, kind: req.kind, prompt: req.prompt, agent: req.agent, method: req.method, sheet: req.sheet, createdAt: Date.now(), rounds: [] };
-    mkdirSync(join(runsDir(c), r.id), { recursive: true });
+    r = { id: claimRunId(runsDir(c)), kind: req.kind, prompt: req.prompt, agent: req.agent, method: req.method, sheet: req.sheet, createdAt: Date.now(), rounds: [] };
   }
   onRun(r.id);
   saveRun(c, r);

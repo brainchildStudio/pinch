@@ -38,6 +38,18 @@ describe('시트 나누기와 점수', () => {
     const p = splitPanels({ w: 301, h: 10, data: new Uint8Array(301 * 10 * 4) })
     expect(p.map((x) => x.w)).toEqual([100, 100, 101])
   })
+  test('경계에 물체가 걸리면 가까운 빈 열 구간의 가운데에서 자른다', () => {
+    // 첫 물체가 등분 자리(100)를 넘어 119 까지 튀어나옴. 빈 열은 120~139
+    const img = box(300, 40, 20, 5, 120, 35)
+    for (let y = 5; y < 35; y++) for (let x = 140; x < 190; x++) img.data.set([200, 60, 60, 255], (y * 300 + x) * 4)
+    for (let y = 5; y < 35; y++) for (let x = 220; x < 280; x++) img.data.set([200, 60, 60, 255], (y * 300 + x) * 4)
+    const p = splitPanels(img)
+    expect(p.map((x) => x.w)).toEqual([130, 70, 100])
+    // 잘린 조각이 없다: 칸마다 물체 폭이 그대로
+    expect(p.map((x) => measureMask(maskOf(x))!.aspect)).toEqual([3.33, 1.67, 2])
+    // 빈 열이 가까이 없으면 등분 자리 그대로
+    expect(splitPanels(box(300, 40, 10, 5, 290, 35)).map((x) => x.w)).toEqual([100, 100, 100])
+  })
   test('세 시점 평균', () => {
     const same = [box(90, 90, 10, 10, 60, 70), box(90, 90, 20, 20, 70, 80), box(90, 90, 5, 5, 50, 50)]
     const s = scoreViews(same, same)

@@ -23,6 +23,24 @@ describe('색 묶음', () => {
     expect(colorName(c.clusters[1].hex)).toBe('분홍')
     expect(c.clusters[0].share).toBeCloseTo(0.8, 1)
   })
+  test('물체에 둘러싸인 바탕(고리 구멍)은 색 영역으로 세지 않고, 둘러싸인 흰 부품은 센다', () => {
+    const YELLOW: [number, number, number] = [233, 182, 39]
+    // 노란 고리 안쪽이 바탕색 그대로 뚫려 있음
+    const ring = paint(100, 100, [[20, 20, 80, 80, YELLOW], [40, 40, 60, 60, [255, 255, 255]]])
+    const raw = rawMaskOf(ring)
+    expect(raw.on[50 * 100 + 50]).toBe(0)
+    expect(clusterColors(normalizeColors(ring, raw)).clusters.length).toBe(1)
+    // 구멍이 같은 모델과 견주면 1, 구멍을 메운 모델은 깎인다
+    const model = (hole: boolean) => paint(100, 100, [[20, 20, 80, 80, YELLOW], ...(hole ? [[40, 40, 60, 60, [0, 0, 0]] as Rect] : [])], true)
+    const open = model(true)
+    for (let y = 40; y < 60; y++) for (let x = 40; x < 60; x++) open.data[(y * 100 + x) * 4 + 3] = 0
+    expect(colorView(ring, open).iou).toBe(1)
+    expect(colorView(ring, model(false)).iou).toBeLessThan(0.9)
+    // 오프화이트 부품(#f4f4f4)은 바탕보다 어두워 부품으로 남는다
+    const label = paint(100, 100, [[20, 20, 80, 80, YELLOW], [40, 40, 60, 60, [244, 244, 244]]])
+    expect(rawMaskOf(label).on[50 * 100 + 50]).toBe(1)
+    expect(clusterColors(normalizeColors(label, rawMaskOf(label))).clusters.length).toBe(2)
+  })
   test('흰색과 회색은 밝기로 갈린다', () => {
     const img = paint(100, 100, [[20, 10, 80, 50, [244, 244, 244]], [20, 50, 80, 90, [150, 150, 150]]], true)
     expect(clusterColors(normalizeColors(img, solidMask(img))).clusters.length).toBe(2)
