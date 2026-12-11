@@ -43,4 +43,12 @@ describe('시트 프롬프트', () => {
     expect(b).not.toContain('사용자 메모')
     for (const x of [d, b, bpyPrompt('선물'), sheetPrompt('a')]) expect(x).not.toContain(String.fromCharCode(0x2014))
   })
+  test('고침 글은 색 영역 점수와 묶음별 빠진 곳을 담는다', () => {
+    const region = { hex: '#df7eb5', name: '분홍', share: 0.3, iou: 0.41, modelHex: '#d885b8', miss: 0.45, over: 0.02, missAt: '아래 가운데', overAt: '' }
+    const color = { views: [0.6, 0.5, 0.55], mean: 0.55, regions: [[region], [], []] }
+    const b = bpyFixPrompt('선물', 'x', 2, 3, { views: [0.9, 0.9, 0.9], mean: 0.9, color }, '')
+    for (const w of ['실루엣 겹침', '색 영역 겹침', '평균 0.55', '분홍 #df7eb5(면적 30%) 0.41', '빠진 곳 45%(아래 가운데)', '색 영역 그림']) expect(b).toContain(w)
+    expect(b).not.toContain('넘친 곳 2%')
+    expect(b).not.toContain(String.fromCharCode(0x2014))
+  })
 })

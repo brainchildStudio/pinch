@@ -1163,9 +1163,6 @@ html.thumb .pinch-app {
 .k-w3 .k3-sf .k3-cand img.k3-sf-sheet.is-char {
   aspect-ratio: 5 / 2;
 }
-.k-w3 .k3-round img.k3-sf-board.is-char {
-  aspect-ratio: 5 / 3;
-}
 .k-w3 .k3-sf-base {
   width: 44px;
   height: 44px;
@@ -1184,8 +1181,9 @@ html.thumb .pinch-app {
 .k-w3 .k3-sf-rounds .k3-round.is-best {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+/* 비교판은 칸 수가 기록마다 달라(색 영역 칸이 붙으면 넷) 그림 비율 그대로 */
 .k-w3 .k3-round img.k3-sf-board {
-  aspect-ratio: 1;
+  aspect-ratio: auto;
 }
 .k-w3 .k3-sf-field {
   display: grid;

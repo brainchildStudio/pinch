@@ -8,7 +8,8 @@ import { bpyFixPrompt, bpyPrompt, charSheetPrompt, dslFixPrompt, dslSheetNote, m
 import { iconPrompt } from "./prompts.ts";
 import { extractJson } from "../src/lib/actions.ts";
 import { validateIcon } from "../src/lib/dsl.ts";
-import { VIEWS, bestRound, checkBpyScript, composeBoard, extractPython, maskOf, maskOptOf, measureMask, scoreViews, shouldStop, splitPanels, stopScore, viewsOf, type Kind, type Method, type ModelRequest, type Score, type SheetRequest } from "../src/lib/sheet.ts";
+import { VIEWS, bestRound, checkBpyScript, composeBoard, extractPython, maskOf, maskOptOf, measureMask, scoreViews, shouldStop, splitPanels, stopScore, totalScore, viewsOf, type Kind, type Method, type ModelRequest, type Score, type SheetRequest } from "../src/lib/sheet.ts";
+import { colorCell, colorScore, colorView, type ColorScore } from "../src/lib/colorScore.ts";
 
 export type Ctx = { blender: string; harness: string; root: string; genDir: string };
 type Step = (s: string) => void;
@@ -99,7 +100,8 @@ export async function saveUpload(c: Ctx, buf: Buffer): Promise<string> {
 
 // ---- 2. 모델링 회차 ----
 
-export type RunRound = { n: number; model: string; board: string; views: Record<string, string>; scores: number[]; mean: number; glb: string; notes: string[] };
+/** scores, mean 은 실루엣 겹침. color 는 색 영역 겹침(12-11 뒤 회차부터), total 은 둘의 평균 */
+export type RunRound = { n: number; model: string; board: string; views: Record<string, string>; scores: number[]; mean: number; color?: ColorScore; total?: number; glb: string; notes: string[] };
 export type Run = { id: string; kind?: Kind; prompt: string; agent: AgentId; method: Method; sheet: string; createdAt: number; defId?: string; colorNote?: string; rounds: RunRound[]; stopped?: string };
 
 const RUN_ID = /^run-[a-z0-9]+$/;
@@ -138,7 +140,7 @@ async function dslRound(c: Ctx, r: Run, dir: string, n: number, note: string, mo
   };
   const images = [prev ? join(dir, `r${n - 1}-board.png`) : sheetFile(c, r.sheet)];
   const m = measures(c, r);
-  const base = prev ? dslFixPrompt(r.prompt, readFileSync(join(dir, `r${n - 1}.json`), "utf8"), n + 1, 3, { views: prev.scores, mean: prev.mean }, note, m) : iconPrompt(r.prompt, taken, { style: "clay" }) + dslSheetNote + `\n${m}` + (note ? `\n## 사용자 메모\n${note}\n` : "");
+  const base = prev ? dslFixPrompt(r.prompt, readFileSync(join(dir, `r${n - 1}.json`), "utf8"), n + 1, 3, scoreIn(prev), note, m) : iconPrompt(r.prompt, taken, { style: "clay" }) + dslSheetNote + `\n${m}` + (note ? `\n## 사용자 메모\n${note}\n` : "");
   setStage(`${r.agent} 가 시트를 보고 정의를 ${prev ? "고치는" : "쓰는"} 중 (${n + 1}회차)`);
   let raw = await askAgent(r.agent, base, 300_000, images, model);
   let v = judge(raw);
@@ -172,7 +174,7 @@ async function bpyRound(c: Ctx, r: Run, dir: string, n: number, note: string, mo
   const prevScript = prev ? readFileSync(join(dir, `r${n - 1}.py`), "utf8") : "";
   const kind = r.kind ?? "icon";
   const m = measures(c, r);
-  const base = prev ? bpyFixPrompt(r.prompt, prevScript, n + 1, 3, { views: prev.scores, mean: prev.mean }, note, kind, m) : bpyPrompt(r.prompt, kind, m) + (note ? `\n## 사용자 메모\n${note}\n` : "");
+  const base = prev ? bpyFixPrompt(r.prompt, prevScript, n + 1, 3, scoreIn(prev), note, kind, m) : bpyPrompt(r.prompt, kind, m) + (note ? `\n## 사용자 메모\n${note}\n` : "");
   let err = "";
   for (let attempt = 0; attempt < 3; attempt++) {
     setStage(`${r.agent} 가 시트를 보고 bpy 스크립트를 ${prev || attempt ? "고치는" : "쓰는"} 중 (${n + 1}회차${attempt ? `, 오류 수정 ${attempt}` : ""})`);
@@ -196,6 +198,8 @@ async function bpyRound(c: Ctx, r: Run, dir: string, n: number, note: string, mo
   throw new Error(`bpy 스크립트가 세 번 다 실패했어요: ${err.slice(-300)}`);
 }
 
+const scoreIn = (r: RunRound) => ({ views: r.scores, mean: r.mean, color: r.color });
+
 /** 시트 칸마다 픽셀 실측을 글로(프롬프트에 붙임) */
 function measures(c: Ctx, r: Run): string {
   const kind = r.kind ?? "icon";
@@ -203,16 +207,19 @@ function measures(c: Ctx, r: Run): string {
   return measureText(kind, panels.map((p) => measureMask(maskOf(p, maskOptOf(kind)))));
 }
 
-/** 시점 PNG 를 시트와 견줘 점수와 비교판을 남긴다. 캐릭터는 위 시트 다섯 방향, 아래 같은 각도의 3D */
-function scoreRound(c: Ctx, r: Run, dir: string, n: number): { score: Score; round: RunRound } {
+/** 시점 PNG 를 시트와 견줘 점수(실루엣, 색 영역)와 비교판을 남긴다. 캐릭터는 위 시트 다섯 방향, 아래 같은 각도의 3D */
+export function scoreRound(c: Ctx, r: Run, dir: string, n: number): { score: Score; round: RunRound } {
   const kind = r.kind ?? "icon";
   const ids = viewsOf(kind).map((v) => v.id);
   const panels = splitPanels(decodePng(readFileSync(sheetFile(c, r.sheet))), ids.length);
   const views = ids.map((v) => decodePng(readFileSync(join(dir, `r${n}-${v}.png`))));
   const score = scoreViews(panels, views, maskOptOf(kind));
-  writeFileSync(join(dir, `r${n}-board.png`), encodePng(composeBoard(panels, views, kind === "char" ? 192 : 256, { across: kind === "char", sheetOpt: maskOptOf(kind) })));
+  const cell = kind === "char" ? 192 : 256;
+  const details = panels.map((p, i) => colorView(p, views[i], maskOptOf(kind)));
+  const color = colorScore(details);
+  writeFileSync(join(dir, `r${n}-board.png`), encodePng(composeBoard(panels, views, cell, { across: kind === "char", sheetOpt: maskOptOf(kind), extra: details.map((d) => colorCell(d, cell)) })));
   const base = runsUrl(r.id);
-  return { score, round: { n, model: "", board: `${base}/r${n}-board.png`, views: Object.fromEntries(ids.map((v) => [v, `${base}/r${n}-${v}.png`])), scores: score.views, mean: score.mean, glb: `${base}/r${n}.glb`, notes: [] } };
+  return { score, round: { n, model: "", board: `${base}/r${n}-board.png`, views: Object.fromEntries(ids.map((v) => [v, `${base}/r${n}-${v}.png`])), scores: score.views, mean: score.mean, color, total: totalScore(score.mean, color.mean), glb: `${base}/r${n}.glb`, notes: [] } };
 }
 
 /** 모델링 회차를 돌린다. 새 작업이면 run 을 만들고, runId 가 있으면 이어서 note 를 붙여 더 돈다. 점수 기준을 넘으면 멈춘다 */
@@ -245,13 +252,14 @@ export async function modelRun(c: Ctx, req: ModelRequest, runId: string | undefi
     r.rounds.push(round);
     r.stopped = undefined;
     saveRun(c, r);
-    if (shouldStop(stopScore(r.kind ?? "icon", { views: round.scores, mean: round.mean }), k + 1, req.rounds, req.target)) break;
+    const kind = r.kind ?? "icon";
+    if (shouldStop(stopScore(kind, { views: round.scores, mean: round.mean }), round.color ? stopScore(kind, round.color) : null, k + 1, req.rounds, req.target, req.colorTarget)) break;
   }
   saveRun(c, r);
   return r;
 }
 
-export const bestOf = (r: Run) => bestRound(r.rounds.map((x) => x.mean));
+export const bestOf = (r: Run) => bestRound(r.rounds.map((x) => x.total ?? x.mean));
 
 // ---- 3. 완성 ----
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import type { Asset } from '../lib/assets.ts'
 import { getRun, startFinish, startModel, startSheet, uploadSheet, waitJob, type AgentId, type Health, type Kind, type Method, type Run, type SheetItem } from '../lib/bridge.ts'
-import { MAX_ROUNDS, SHEET_COUNT, STOP_IOU, bestRound } from '../lib/sheet.ts'
+import { MAX_ROUNDS, SHEET_COUNT, STOP_COLOR, STOP_IOU, bestRound, reached } from '../lib/sheet.ts'
 import { Button, Seg } from './kit'
 
 type Phase = 'request' | 'sheet' | 'model' | 'done'
@@ -128,7 +128,8 @@ export function SheetFlow({ agent, assetIds, health: h, onIconCreated, onPreview
   }
   const preview = (n: number) => run && onPreview({ id: `${run.id}-${n}`, name: asked, kind: 'icon', files: { clay: run.rounds[n].glb }, thumb: run.rounds[n].board })
 
-  const best = run ? bestRound(run.rounds.map((r) => r.mean)) : -1
+  const best = run ? bestRound(run.rounds.map((r) => r.total ?? r.mean)) : -1
+  const viewLine = (v: number[]) => (kind === 'char' ? t('s.viewScoresChar', { a: v[0], b: v[1], c: v[2], d: v[3], e: v[4] }) : t('s.viewScores', { a: v[0], b: v[1], c: v[2] }))
   const last = run?.rounds[run.rounds.length - 1]
 
   return (
@@ -246,12 +247,24 @@ export function SheetFlow({ agent, assetIds, health: h, onIconCreated, onPreview
           {run.rounds.map((r, i) => (
             <figure key={r.n} className={`k3-round ${i === best ? 'is-best' : ''}`}>
               <figcaption>
-                {t('s.roundTitle', { n: r.n + 1 })} <span className="k-m">{t('s.score', { mean: r.mean.toFixed(3) })}</span>
+                {t('s.roundTitle', { n: r.n + 1 })}{' '}
+                <span className="k-m" data-testid={`sheet-score-${i}`}>
+                  {t('s.score', { mean: r.mean.toFixed(3) })}
+                  {r.color && ` · ${t('s.scoreColor', { mean: r.color.mean.toFixed(3) })}`}
+                </span>
                 {i === best && <span className="k-chip">{t('s.best')}</span>}
                 <small className="k-m"> {run.agent} {r.model || t('s.modelDefault')}</small>
               </figcaption>
               <img className={`k3-sf-board ${kind === 'char' ? 'is-char' : ''}`} src={r.board} alt={t('s.boardAlt')} />
-              <small className="k-m">{kind === 'char' ? t('s.viewScoresChar', { a: r.scores[0], b: r.scores[1], c: r.scores[2], d: r.scores[3], e: r.scores[4] }) : t('s.viewScores', { a: r.scores[0], b: r.scores[1], c: r.scores[2] })}</small>
+              <small className="k-m">
+                {t('s.silLabel')} {viewLine(r.scores)}
+                {r.color && (
+                  <>
+                    <br />
+                    {t('s.colorLabel')} {viewLine(r.color.views)}
+                  </>
+                )}
+              </small>
               {r.notes.length > 0 && (
                 <ul>
                   {r.notes.map((x, k) => (
@@ -271,7 +284,7 @@ export function SheetFlow({ agent, assetIds, health: h, onIconCreated, onPreview
               )}
             </figure>
           ))}
-          {last && <p className="k-note">{(kind === 'char' ? last.scores[0] : last.mean) >= STOP_IOU ? t('s.reachedTarget', { t: STOP_IOU }) : t('s.stoppedMax')}</p>}
+          {last && <p className="k-note">{reached(kind === 'char' ? last.scores[0] : last.mean, last.color && (kind === 'char' ? last.color.views[0] : last.color.mean)) ? t('s.reachedTarget', { t: STOP_IOU, c: STOP_COLOR }) : t('s.stoppedMax')}</p>}
           <p className="k-note">{t('s.checkLight')}</p>
           {run.stopped && <p className="k-note is-err">{run.stopped}</p>}
           {!added && (

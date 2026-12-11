@@ -26,8 +26,9 @@ export const viewsOf = (kind: Kind): ViewDef[] => (kind === 'char' ? CHAR_VIEWS 
 export const maskOptOf = (kind: Kind): MaskOpt => (kind === 'char' ? { corner: true } : {})
 /** 멈춤 판정에 쓰는 점수: 아이콘은 평균, 캐릭터는 정면(시트끼리 어긋나면 정면 기준) */
 export const stopScore = (kind: Kind, s: { views: readonly number[]; mean: number }) => (kind === 'char' ? (s.views[0] ?? 0) : s.mean)
-/** 한 회차가 멈추는 겹침 점수와 최대 회차 */
+/** 한 회차가 멈추는 점수와 최대 회차. 실루엣 겹침과 색 영역 겹침(colorScore.ts)이 둘 다 넘어야 멈춘다. 기준의 근거는 PROGRESS.md 12-11 색 영역 점수 절 */
 export const STOP_IOU = 0.9
+export const STOP_COLOR = 0.7
 export const MAX_ROUNDS = 3
 /** 한 번에 그리는 시트 수. 한도를 다른 세션과 나눠 써서 많이 뽑지 않음 */
 export const SHEET_COUNT = { min: 1, max: 3, def: 2 }
@@ -79,7 +80,9 @@ function fillHoles(m: Mask): Mask {
 
 /** 알파가 있는 그림은 알파 > 96, 흰 바탕 그림은 가장자리에서 이어진 밝고 채도 낮은 영역을 바탕으로 보고 나머지가 물체 */
 export type MaskOpt = { alpha?: number; bgMin?: number; bgSat?: number; corner?: boolean; tol?: number }
-export function maskOf(img: Img, opt: MaskOpt = {}): Mask {
+export const maskOf = (img: Img, opt: MaskOpt = {}): Mask => fillHoles(rawMaskOf(img, opt))
+/** 구멍을 채우지 않은 마스크(색 영역 점수용: 구멍 안 바탕을 물체 색으로 세지 않게) */
+export function rawMaskOf(img: Img, opt: MaskOpt = {}): Mask {
   const { alpha = 96, bgMin = 238, bgSat = 18, corner = false, tol = 22 } = opt
   const n = img.w * img.h
   let transparent = 0
@@ -87,7 +90,7 @@ export function maskOf(img: Img, opt: MaskOpt = {}): Mask {
   const on = new Uint8Array(n)
   if (transparent > n * 0.05) {
     for (let i = 0; i < n; i++) on[i] = img.data[i * 4 + 3] >= alpha ? 1 : 0
-    return fillHoles({ w: img.w, h: img.h, on })
+    return { w: img.w, h: img.h, on }
   }
   // corner: 네 귀퉁이 8px 칸의 평균 색과 가까우면 바탕
   const bg = [0, 0, 0]
@@ -135,7 +138,7 @@ export function maskOf(img: Img, opt: MaskOpt = {}): Mask {
     if (y < img.h - 1) push(i + img.w)
   }
   for (let i = 0; i < n; i++) on[i] = seen[i] ? 0 : 1
-  return fillHoles({ w: img.w, h: img.h, on })
+  return { w: img.w, h: img.h, on }
 }
 
 export function bboxOf(m: Mask): { x0: number; y0: number; x1: number; y1: number } | null {
@@ -216,8 +219,12 @@ export function measureMask(m: Mask, rows = 8): Measure | null {
   return { aspect: Math.round((bw / bh) * 100) / 100, widths: raw.map((w) => Math.round((w / max) * 100) / 100) }
 }
 
-/** 멈춤 판정: 기준 점수를 넘었거나 회차를 다 썼다 */
-export const shouldStop = (mean: number, rounds: number, max = MAX_ROUNDS, target = STOP_IOU) => mean >= target || rounds >= max
+/** 기준을 넘었는지: 실루엣과 색 영역 둘 다. 색 영역 점수가 없는 옛 기록(null)은 실루엣만 본다 */
+export const reached = (sil: number, color: number | null | undefined, target = STOP_IOU, colorTarget = STOP_COLOR) => sil >= target && (color == null || color >= colorTarget)
+/** 멈춤 판정: 두 점수가 기준을 넘었거나 회차를 다 썼다 */
+export const shouldStop = (sil: number, color: number | null | undefined, rounds: number, max = MAX_ROUNDS, target = STOP_IOU, colorTarget = STOP_COLOR) => reached(sil, color, target, colorTarget) || rounds >= max
+/** 종합 점수: 실루엣과 색 영역의 평균. 가장 좋은 회차를 고를 때 쓴다. 색 영역 점수가 없으면 실루엣 그대로 */
+export const totalScore = (sil: number, color: number | null | undefined) => (color == null ? sil : Math.round(((sil + color) / 2) * 1000) / 1000)
 
 /** 점수가 가장 높은 회차 번호(같으면 나중 것) */
 export function bestRound(scores: readonly number[]): number {
@@ -289,11 +296,13 @@ export function overlayCell(a: Mask, b: Mask): Img {
 
 /** 비교판. 에이전트와 사람이 같이 본다.
  *  기본(아이콘): 시점마다 한 줄, 왼쪽부터 시트 | 모델 | 겹침.
- *  across(캐릭터): 시점마다 한 칸씩 가로로, 위부터 시트 줄 | 모델 줄 | 겹침 줄 */
-export function composeBoard(sheetPanels: Img[], modelViews: Img[], cell = 256, o: { across?: boolean; sheetOpt?: MaskOpt } = {}): Img {
+ *  across(캐릭터): 시점마다 한 칸씩 가로로, 위부터 시트 줄 | 모델 줄 | 겹침 줄
+ *  extra 가 있으면 시점마다 칸 하나를 더 붙인다(색 영역 칸, cell x cell) */
+export function composeBoard(sheetPanels: Img[], modelViews: Img[], cell = 256, o: { across?: boolean; sheetOpt?: MaskOpt; extra?: Img[] } = {}): Img {
   const n = sheetPanels.length
-  const cols = o.across ? n : 3
-  const rows = o.across ? 3 : n
+  const kinds = o.extra ? 4 : 3
+  const cols = o.across ? n : kinds
+  const rows = o.across ? kinds : n
   const w = cell * cols
   const h = cell * rows
   const out = new Uint8Array(w * h * 4).fill(255)
@@ -308,6 +317,7 @@ export function composeBoard(sheetPanels: Img[], modelViews: Img[], cell = 256, 
     put(fitCell(cropToMask(p, a), cell), 0, r)
     put(fitCell(cropToMask(modelViews[r], b), cell), 1, r)
     put(overlayCell(normalizeMask(a, cell), normalizeMask(b, cell)), 2, r)
+    if (o.extra) put(o.extra[r], 3, r)
   })
   // 칸 사이 가는 선
   for (let i = 1; i < cols; i++) for (let y = 0; y < h; y++) out.set([210, 210, 210, 255], (y * w + i * cell) * 4)
@@ -347,7 +357,7 @@ export function parseModelName(v: unknown): string {
   return name
 }
 
-export type ModelRequest = { agent: 'claude' | 'codex'; kind: Kind; model: string; prompt: string; method: Method; sheet: string; rounds: number; target: number; note: string }
+export type ModelRequest = { agent: 'claude' | 'codex'; kind: Kind; model: string; prompt: string; method: Method; sheet: string; rounds: number; target: number; colorTarget: number; note: string }
 
 const SHEET_URL = /^\/models\/generated\/sheets\/[\w-]+\/[\w-]+\.png$/
 
@@ -364,8 +374,10 @@ export function parseModelRequest(body: unknown): ModelRequest {
   const rounds = Math.min(MAX_ROUNDS, Math.max(1, Math.round(Number(b.rounds ?? MAX_ROUNDS)) || MAX_ROUNDS))
   const t = Number(b.target ?? STOP_IOU)
   const target = Number.isFinite(t) ? Math.min(0.99, Math.max(0.5, t)) : STOP_IOU
+  const ct = Number(b.colorTarget ?? STOP_COLOR)
+  const colorTarget = Number.isFinite(ct) ? Math.min(0.99, Math.max(0, ct)) : STOP_COLOR
   const note = typeof b.note === 'string' ? b.note.trim().slice(0, 300) : ''
-  return { agent: b.agent, kind, model: parseModelName(b.model), prompt, method: b.method, sheet: b.sheet, rounds, target, note }
+  return { agent: b.agent, kind, model: parseModelName(b.model), prompt, method: b.method, sheet: b.sheet, rounds, target, colorTarget, note }
 }
 
 /** 에이전트가 쓴 Blender 파이썬을 돌리기 전 검사. 파일, 프로세스, 네트워크를 건드리는 글은 막는다(실행도 샌드박스 안에서만) */

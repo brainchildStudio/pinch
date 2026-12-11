@@ -48,9 +48,9 @@ describe('시트 나누기와 점수', () => {
     expect(off.mean).toBeLessThan(0.9)
   })
   test('멈춤 판정과 최고 회차', () => {
-    expect(shouldStop(0.91, 1)).toBe(true)
-    expect(shouldStop(0.7, 3)).toBe(true)
-    expect(shouldStop(0.7, 2)).toBe(false)
+    expect(shouldStop(0.91, null, 1)).toBe(true)
+    expect(shouldStop(0.7, null, 3)).toBe(true)
+    expect(shouldStop(0.7, null, 2)).toBe(false)
     expect(bestRound([0.7, 0.85, 0.8])).toBe(1)
   })
   test('웜 오프화이트 바탕은 귀퉁이 색으로 가린다', () => {

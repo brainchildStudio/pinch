@@ -1,4 +1,5 @@
-import { viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
+import { STOP_COLOR, STOP_IOU, viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
+import { regionLine, type ColorScore } from "../src/lib/colorScore.ts";
 import { shapeExamples, shapeToolGuide } from "./shapeGuide.ts";
 
 // 시트 먼저 흐름에 쓰는 글. 규칙은 docs/sheet-rules.md. 순수 함수라 테스트할 수 있다. 결 문장은 하네스 tools/clay/refs/prompts/clay/*.txt 를 따랐다.
@@ -49,14 +50,24 @@ export const dslSheetNote = `
 첨부한 그림 한 장은 이 아이콘의 기준 시트입니다. 같은 물건을 왼쪽부터 정면, 3/4, 옆모습으로 그렸습니다. 정의는 이 그림의 실루엣, 비율, 부품 배치, 색 역할을 최대한 똑같이 따라야 합니다. 그림에 없는 부품은 더하지 않습니다. 정면, 3/4, 옆모습이 모두 그림과 맞아야 합니다.
 `;
 
-type ScoreIn = { views: readonly number[]; mean: number };
-const scoreLine = (kind: Kind, s: ScoreIn) => `${viewsOf(kind).map((v, i) => `${v.ko} ${s.views[i]}`).join(", ")}, 평균 ${s.mean} (1 이 완전히 같음)${kind === "char" ? ". 시트끼리 어긋나면 정면을 기준으로 삼습니다." : ""}`;
+type ScoreIn = { views: readonly number[]; mean: number; color?: ColorScore };
+/** 점수 글: 실루엣 겹침 한 줄, 색 영역 겹침은 시점마다 묶음별 점수와 빠진 곳, 넘친 곳 */
+export function scoreLine(kind: Kind, s: ScoreIn): string {
+  const vs = viewsOf(kind);
+  const sil = `실루엣 겹침: ${vs.map((v, i) => `${v.ko} ${s.views[i]}`).join(", ")}, 평균 ${s.mean} (1 이 완전히 같음, 기준 ${STOP_IOU})${kind === "char" ? ". 시트끼리 어긋나면 정면을 기준으로 삼습니다." : ""}`;
+  if (!s.color) return sil;
+  const c = s.color;
+  return `${sil}
+색 영역 겹침: ${vs.map((v, i) => `${v.ko} ${c.views[i]}`).join(", ")}, 평균 ${c.mean} (기준 ${STOP_COLOR}). 두 점수가 모두 기준을 넘어야 끝납니다.
+색 영역별(시트의 색 묶음마다 점수. 빠진 곳 = 시트에는 그 색이 있는데 모델에는 없는 넓이, 넘친 곳 = 모델에만 그 색이 있는 넓이, 괄호는 몰린 자리):
+${vs.map((v, i) => `- ${v.ko}: ${regionLine({ iou: c.views[i], regions: c.regions[i] ?? [] })}`).join("\n")}`;
+}
 
-const overlayGuide = `겹침 그림은 두 실루엣을 같은 크기로 맞춰 겹친 것입니다(회색 = 같이 찬 곳, 빨강 = 기준에만 있는 곳, 파랑 = 모델에만 있는 곳). 빨강은 모델에 더 채워야 할 곳, 파랑은 줄여야 할 곳입니다. 먼저 겹침 그림에서 가장 큰 어긋남부터 고치세요.`;
+const overlayGuide = `겹침 그림은 두 실루엣을 같은 크기로 맞춰 겹친 것입니다(회색 = 같이 찬 곳, 빨강 = 기준에만 있는 곳, 파랑 = 모델에만 있는 곳). 빨강은 모델에 더 채워야 할 곳, 파랑은 줄여야 할 곳입니다. 색 영역 그림은 같은 자리 맞춤으로 안쪽 색을 견준 것입니다(연한 색 = 시트와 모델이 같은 색인 곳, 진한 색 = 시트는 그 색인데 모델은 다른 색이거나 빈 곳, 짙은 회색 = 시트에는 없는데 모델만 찬 곳). 진한 색이 보이는 자리에 그 색 부품이 와야 합니다(예: 몸통 한가운데 진한 분홍 세로 띠 = 리본이 거기까지 이어져야 함). 실루엣이 맞아도 색 영역이 어긋나면 부품의 길이, 굵기, 자리가 틀린 것입니다. 두 그림에서 가장 큰 어긋남부터 고치세요.`;
 const boardGuide = (kind: Kind) =>
   kind === "char"
-    ? `첨부한 그림은 비교판입니다. 맨 윗줄은 기준 시트 다섯 방향(왼쪽부터 ${viewsOf("char").map((v) => v.ko).join(", ")}), 가운뎃줄은 지금 모델을 Blender 로 같은 각도에서 찍은 그림, 아랫줄은 겹침 그림입니다. ${overlayGuide} 각도별 윤곽 폭이 시트와 3~5% 안으로 맞아야 합니다.`
-    : `첨부한 그림은 비교판입니다. 위부터 정면, 3/4, 옆 줄이고, 왼쪽 칸은 기준 시트, 가운데 칸은 지금 모델을 Blender 로 찍은 그림, 오른쪽 칸은 겹침 그림입니다. ${overlayGuide}`;
+    ? `첨부한 그림은 비교판입니다. 맨 윗줄은 기준 시트 다섯 방향(왼쪽부터 ${viewsOf("char").map((v) => v.ko).join(", ")}), 둘째 줄은 지금 모델을 Blender 로 같은 각도에서 찍은 그림, 셋째 줄은 겹침 그림, 넷째 줄은 색 영역 그림입니다. ${overlayGuide} 각도별 윤곽 폭이 시트와 3~5% 안으로 맞아야 합니다.`
+    : `첨부한 그림은 비교판입니다. 위부터 정면, 3/4, 옆 줄이고, 칸은 왼쪽부터 기준 시트, 지금 모델을 Blender 로 찍은 그림, 겹침 그림, 색 영역 그림입니다. ${overlayGuide}`;
 
 /** 시트 픽셀 실측을 글로. 눈대중 대신 이 숫자로 치수를 잡게 한다 */
 export function measureText(kind: Kind, measures: readonly (Measure | null)[]): string {
@@ -74,7 +85,7 @@ ${boardGuide("icon")}
 ${request}
 
 ${measures}
-## 회차 ${round}/${max} 겹침 점수
+## 회차 ${round}/${max} 점수
 ${scoreLine("icon", score)}
 ${note ? `\n## 사용자 메모 (꼭 반영)\n${note}\n` : ""}
 ## 지금 정의
@@ -131,7 +142,7 @@ ${rulesOf(kind, request)}
 ${request}
 
 ${measures}
-## 회차 ${round}/${max} 겹침 점수
+## 회차 ${round}/${max} 점수
 ${scoreLine(kind, score)}
 ${note ? `\n## 사용자 메모 (꼭 반영)\n${note}\n` : ""}
 ## 지금 스크립트
