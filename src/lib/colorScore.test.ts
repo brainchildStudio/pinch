@@ -112,4 +112,14 @@ describe('멈춤 기준', () => {
     expect(totalScore(0.9, 0.6)).toBe(0.75)
     expect(totalScore(0.9, undefined)).toBe(0.9)
   })
+  test('색상이 다른 단색 모델은 모양이 같아도 깎이고, 음영 차이는 안 깎인다', () => {
+    const sheet = paint(100, 100, [[20, 20, 80, 80, [233, 182, 39]]])
+    const model = (c: [number, number, number]) => paint(100, 100, [[20, 20, 80, 80, c]], true)
+    expect(colorView(sheet, model([226, 183, 66])).iou).toBeGreaterThan(0.95)
+    const wrong = colorView(sheet, model([157, 142, 226]))
+    expect(wrong.iou).toBe(0)
+    expect(wrong.regions[0].match).toBe(0)
+    expect(regionLine(wrong)).toContain('색이 다름: 시트 노랑, 모델 보라')
+  })
+
 })

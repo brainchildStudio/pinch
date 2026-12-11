@@ -60,6 +60,7 @@ export function scoreLine(kind: Kind, s: ScoreIn): string {
   const c = s.color;
   const colors = `색 영역 겹침: ${vs.map((v, i) => `${v.ko} ${c.views[i]}`).join(", ")}, 평균 ${c.mean} (기준 ${STOP_COLOR}).
 색 영역별(시트의 색 묶음마다 점수. 빠진 곳 = 시트에는 그 색이 있는데 모델에는 없는 넓이, 넘친 곳 = 모델에만 그 색이 있는 넓이, 괄호는 몰린 자리):
+("색이 다름"으로 적힌 묶음은 모델 색이 시트 색과 달라 점수가 깎인 것입니다. 모양이 맞아도 색부터 맞춰야 합니다.)
 ${vs.map((v, i) => `- ${v.ko}: ${regionLine({ iou: c.views[i], regions: c.regions[i] ?? [] })}`).join("\n")}`;
   if (!s.prop) return `${sil}\n${colors}\n두 점수가 모두 기준을 넘어야 끝납니다.`;
   const p = s.prop;
@@ -98,6 +99,8 @@ ${scoreLine("icon", score)}
 ${note ? `\n## 사용자 메모 (꼭 반영)\n${note}\n` : ""}
 ## 지금 정의
 ${def}
+
+(도형 정의는 색 역할 넷(primary 초록, secondary 분홍, neutral 회색, white 흰색)만 씁니다. 「색이 다름」이 나오면 시트 색에 가장 가까운 역할을 다시 고르고, 가까운 역할이 없으면 colorNote 에 한 문장으로 적으세요.)
 
 ## 답
 고친 정의 전체를 JSON 객체 하나로만 답하세요(설명, 코드펜스 없음). 형식과 규칙은 처음과 같습니다: id, name, motion, colorNote, parts. 색은 역할(primary, secondary, neutral, white)과 tone 만 쓰고 hex 는 쓰지 않습니다. 같은 id 를 씁니다. 잘 맞는 부분은 건드리지 않고, 가장 크게 어긋난 곳부터 부품 크기, 위치, 개수를 고칩니다.

@@ -127,7 +127,7 @@ export function clusterColors(g: ColorGrid): { clusters: Cluster[]; label: Int8A
 }
 
 /** 한 색 영역의 결과. miss 는 시트에는 있는데 모델에 없는 넓이, over 는 모델에만 있는 넓이(둘 다 시트 영역 넓이 대비). At 은 그게 몰린 자리 */
-export type Region = { hex: string; name: string; share: number; iou: number; modelHex: string | null; miss: number; over: number; missAt: string; overAt: string }
+export type Region = { hex: string; name: string; share: number; iou: number; modelHex: string | null; delta?: number; match?: number; miss: number; over: number; missAt: string; overAt: string }
 export type ColorView = { iou: number; regions: Region[] }
 /** 비교판 칸을 그릴 때 쓰는 자세한 결과. a 는 시트 묶음 번호, b 는 모델 픽셀이 짝지어진 시트 묶음 번호(짝 없는 모델 묶음 -2, 빈 곳 -1) */
 export type ColorDetail = ColorView & { size: number; a: Int8Array; b: Int8Array; palette: string[] }
@@ -145,6 +145,13 @@ function whereOf(cells: readonly number[]): string {
     .slice(0, 2)
   return top.length ? top.map(([, k]) => (k === 4 ? '한가운데' : `${ROWS[Math.floor(k / 3)]} ${COLS[k % 3]}`)).join(', ') : '여러 곳'
 }
+
+const hexLab = (h: string) => rgbToOklab(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16))
+const hexDist = (a: string, b: string) => dist(hexLab(a), hexLab(b))
+/** 짝지은 묶음의 색 일치도(0~1). 거리(colorDist)가 MATCH_OK 이하면 1, MATCH_ZERO 이상이면 0, 사이는 직선으로 내린다 */
+export const MATCH_OK = 0.03
+export const MATCH_ZERO = 0.07
+export const matchOf = (d: number) => Math.min(1, Math.max(0, (MATCH_ZERO - d) / (MATCH_ZERO - MATCH_OK)))
 
 const round3 = (v: number) => Math.round(v * 1000) / 1000
 
@@ -204,7 +211,9 @@ export function colorRegions(sheet: ColorGrid, model: ColorGrid): ColorDetail {
       }
     }
     const area = ca[p] || 1
-    return { hex: c.hex, name: colorName(c.hex), share: round3(c.share), iou: round3(hit / (hit + miss + over || 1)), modelHex: aToB[p] >= 0 ? B.clusters[aToB[p]].hex : null, miss: round3(miss / area), over: round3(over / area), missAt: whereOf(missCells), overAt: whereOf(overCells) }
+    const dl = aToB[p] >= 0 ? round3(hexDist(c.hex, B.clusters[aToB[p]].hex)) : 0
+    const mt = aToB[p] >= 0 ? matchOf(dl) : 0
+    return { hex: c.hex, name: colorName(c.hex), share: round3(c.share), iou: round3((hit / (hit + miss + over || 1)) * mt), modelHex: aToB[p] >= 0 ? B.clusters[aToB[p]].hex : null, delta: dl, match: mt, miss: round3(miss / area), over: round3(over / area), missAt: whereOf(missCells), overAt: whereOf(overCells) }
   })
   // 가중 평균: 시트 묶음은 시트 면적 비율, 짝 없는 모델 묶음은 모델 면적 비율만큼 0 점
   let wsum = 0
@@ -255,6 +264,7 @@ export function regionLine(v: ColorView): string {
       const bits = [`${r.name} ${r.hex}(면적 ${pct(r.share)}) ${r.iou}`]
       if (!r.modelHex) bits.push('모델에 이 색 영역이 없음')
       else {
+        if ((r.delta ?? 0) > MATCH_OK) bits.push(`색이 다름: 시트 ${r.name}, 모델 ${colorName(r.modelHex)}(색 일치 ${round3(r.match ?? 0)}, 점수에 곱함)`)
         if (r.miss >= 0.05) bits.push(`빠진 곳 ${pct(r.miss)}${r.missAt ? `(${r.missAt})` : ''}`)
         if (r.over >= 0.05) bits.push(`넘친 곳 ${pct(r.over)}${r.overAt ? `(${r.overAt})` : ''}`)
       }
