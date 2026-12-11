@@ -252,6 +252,7 @@ export function SheetFlow({ agent, assetIds, health: h, onIconCreated, onPreview
                   {t('s.score', { mean: r.mean.toFixed(3) })}
                   {r.color && ` · ${t('s.scoreColor', { mean: r.color.mean.toFixed(3) })}`}
                   {r.prop && ` · ${t('s.scoreProp', { mean: r.prop.score.toFixed(3) })}`}
+                  {r.hole?.score != null && ` · ${t('s.scoreHole', { mean: r.hole.score.toFixed(3) })}`}
                 </span>
                 {i === best && <span className="k-chip">{t('s.best')}</span>}
                 <small className="k-m"> {run.agent} {r.model || t('s.modelDefault')}</small>
@@ -291,7 +292,7 @@ export function SheetFlow({ agent, assetIds, health: h, onIconCreated, onPreview
               )}
             </figure>
           ))}
-          {last && <p className="k-note">{reached(kind === 'char' ? last.scores[0] : last.mean, last.color && (kind === 'char' ? last.color.views[0] : last.color.mean), last.prop?.score) ? t('s.reachedTarget', { t: STOP_IOU, c: STOP_COLOR, p: STOP_PROP }) : t('s.stoppedMax')}</p>}
+          {last && <p className="k-note">{reached(kind === 'char' ? last.scores[0] : last.mean, last.color && (kind === 'char' ? last.color.views[0] : last.color.mean), last.prop?.score, undefined, undefined, undefined, last.hole?.score) ? t('s.reachedTarget', { t: STOP_IOU, c: STOP_COLOR, p: STOP_PROP }) : t('s.stoppedMax')}</p>}
           <p className="k-note">{t('s.checkLight')}</p>
           {run.stopped && <p className="k-note is-err">{run.stopped}</p>}
           {!added && (

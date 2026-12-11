@@ -10,6 +10,7 @@ import { extractJson } from "../src/lib/actions.ts";
 import { validateIcon } from "../src/lib/dsl.ts";
 import { VIEWS, bestRound, checkBpyScript, composeBoard, extractPython, maskOf, maskOptOf, measureMask, scoreViews, shouldStop, splitPanels, stopScore, totalScore, viewsOf, type Kind, type Method, type ModelRequest, type Score, type SheetRequest } from "../src/lib/sheet.ts";
 import { colorCell, colorScore, colorView, sheetPalette, solidMask, type ColorScore } from "../src/lib/colorScore.ts";
+import { HOLE_JUDGED, holeCell, holeScore, holeView, type HoleScore } from "../src/lib/holes.ts";
 import { PROP_ROWS, proportionCell, proportionOf, proportionScore, type PropScore } from "../src/lib/proportion.ts";
 
 export type Ctx = { blender: string; harness: string; root: string; genDir: string };
@@ -102,7 +103,7 @@ export async function saveUpload(c: Ctx, buf: Buffer): Promise<string> {
 // ---- 2. 모델링 회차 ----
 
 /** scores, mean 은 실루엣 겹침. color 는 색 영역 겹침, prop 은 비율(높이별 폭, 둘 다 12-11 뒤 회차부터), total 은 있는 점수의 평균 */
-export type RunRound = { n: number; model: string; board: string; views: Record<string, string>; scores: number[]; mean: number; color?: ColorScore; prop?: PropScore; total?: number; glb: string; notes: string[] };
+export type RunRound = { n: number; model: string; board: string; views: Record<string, string>; scores: number[]; mean: number; color?: ColorScore; prop?: PropScore; hole?: HoleScore; total?: number; glb: string; notes: string[] };
 export type Run = { id: string; kind?: Kind; prompt: string; agent: AgentId; method: Method; sheet: string; createdAt: number; defId?: string; colorNote?: string; rounds: RunRound[]; stopped?: string };
 
 const RUN_ID = /^run-[a-z0-9]+$/;
@@ -216,7 +217,7 @@ async function bpyRound(c: Ctx, r: Run, dir: string, n: number, note: string, mo
   throw new Error(`bpy 스크립트가 세 번 다 실패했어요: ${err.slice(-300)}`);
 }
 
-const scoreIn = (r: RunRound) => ({ views: r.scores, mean: r.mean, color: r.color, prop: r.prop });
+const scoreIn = (r: RunRound) => ({ views: r.scores, mean: r.mean, color: r.color, prop: r.prop, hole: r.hole });
 
 /** 시트 주요색(도형 정의 방식에 넘김) */
 function sheetColors(c: Ctx, r: Run) {
@@ -244,9 +245,11 @@ export function scoreRound(c: Ctx, r: Run, dir: string, n: number): { score: Sco
   // 비율: 모델은 불투명한 곳만(바닥 그림자가 맨 아래 줄 폭을 넓히지 않게)
   const masks = panels.map((p, i) => [maskOf(p, maskOptOf(kind)), solidMask(views[i])] as const);
   const prop = proportionScore(kind, masks.map(([a, b]) => proportionOf(a, b)));
-  writeFileSync(join(dir, `r${n}-board.png`), encodePng(composeBoard(panels, views, cell, { across: kind === "char", sheetOpt: maskOptOf(kind), extra: [details.map((d) => colorCell(d, cell)), masks.map(([a, b], i) => proportionCell(a, b, cell, prop.detail[i]))] })));
+  // 구멍: 시트와 모델에서 물체에 갇힌 바탕을 뽑아 견줌(정면 기준, 시트에 구멍이 없으면 건너뜀)
+  const hole = holeScore(panels.map((p, i) => holeView(p, views[i], maskOptOf(kind))), HOLE_JUDGED);
+  writeFileSync(join(dir, `r${n}-board.png`), encodePng(composeBoard(panels, views, cell, { across: kind === "char", sheetOpt: maskOptOf(kind), extra: [details.map((d) => colorCell(d, cell)), masks.map(([a, b], i) => proportionCell(a, b, cell, prop.detail[i])), panels.map((p, i) => holeCell(p, views[i], cell, maskOptOf(kind)))] })));
   const base = runsUrl(r.id);
-  return { score, round: { n, model: "", board: `${base}/r${n}-board.png`, views: Object.fromEntries(ids.map((v) => [v, `${base}/r${n}-${v}.png`])), scores: score.views, mean: score.mean, color, prop, total: totalScore(score.mean, color.mean, prop.score), glb: `${base}/r${n}.glb`, notes: [] } };
+  return { score, round: { n, model: "", board: `${base}/r${n}-board.png`, views: Object.fromEntries(ids.map((v) => [v, `${base}/r${n}-${v}.png`])), scores: score.views, mean: score.mean, color, prop, hole, total: totalScore(score.mean, color.mean, prop.score, hole.score), glb: `${base}/r${n}.glb`, notes: [] } };
 }
 
 /** 모델링 회차를 돌린다. 새 작업이면 run 을 만들고, runId 가 있으면 이어서 note 를 붙여 더 돈다. 점수 기준을 넘으면 멈춘다 */
@@ -279,7 +282,7 @@ export async function modelRun(c: Ctx, req: ModelRequest, runId: string | undefi
     r.stopped = undefined;
     saveRun(c, r);
     const kind = r.kind ?? "icon";
-    if (shouldStop(stopScore(kind, { views: round.scores, mean: round.mean }), round.color ? stopScore(kind, round.color) : null, round.prop?.score, k + 1, req.rounds, req.target, req.colorTarget)) break;
+    if (shouldStop(stopScore(kind, { views: round.scores, mean: round.mean }), round.color ? stopScore(kind, round.color) : null, round.prop?.score, k + 1, req.rounds, req.target, req.colorTarget, round.hole?.score)) break;
   }
   saveRun(c, r);
   return r;

@@ -1,4 +1,5 @@
 import { STOP_COLOR, STOP_IOU, STOP_PROP, STOP_WIDTH, viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
+import { HOLE_JUDGED, holeLine, type HoleScore } from "../src/lib/holes.ts";
 import { judgedViews, proportionLine, type PropScore } from "../src/lib/proportion.ts";
 import { colorName, regionLine, type ColorScore } from "../src/lib/colorScore.ts";
 import { shapeExamples, shapeToolGuide } from "./shapeGuide.ts";
@@ -61,7 +62,7 @@ ${colors.map((c, i) => `- sheet${i + 1} ${colorName(c.hex)} ${c.hex} (면적 ${M
 `;
 }
 
-type ScoreIn = { views: readonly number[]; mean: number; color?: ColorScore; prop?: PropScore };
+type ScoreIn = { views: readonly number[]; mean: number; color?: ColorScore; prop?: PropScore; hole?: HoleScore };
 /** 점수 글: 실루엣 겹침 한 줄, 색 영역 겹침은 시점마다 묶음별 점수와 빠진 곳, 넘친 곳, 비율은 시점마다 어긋난 줄 묶음 */
 export function scoreLine(kind: Kind, s: ScoreIn): string {
   const vs = viewsOf(kind);
@@ -75,18 +76,19 @@ ${vs.map((v, i) => `- ${v.ko}: ${regionLine({ iou: c.views[i], regions: c.region
   if (!s.prop) return `${sil}\n${colors}\n두 점수가 모두 기준을 넘어야 끝납니다.`;
   const p = s.prop;
   const js = judgedViews(kind);
+  const hole = s.hole ? holeLine(s.hole.detail[HOLE_JUDGED[0]], s.hole.score) : "";
   return `${sil}
 ${colors}
 비율: ${js.map((i) => `${vs[i].ko} ${p.views[i]}`).join(", ")}, 가장 낮은 값 ${p.score} (1 - 줄별 폭 차이의 최대, 기준 ${STOP_PROP} = 모든 줄의 폭 차이 ${STOP_WIDTH} 안). 세 점수가 모두 기준을 넘어야 끝납니다.
 비율별(실루엣을 위에서 아래로 ${p.detail[js[0]]?.sheet.length ?? 0}줄로 나눠 잰 폭, 가장 넓은 폭 = 1. 아래는 시트와 어긋난 부위입니다. 그 부위의 폭을 시트 값에 맞추세요):
-${js.map((i) => `- ${vs[i].ko}: ${proportionLine(p.detail[i])}\n  모델 ${p.detail[i].model.join(" ")}\n  시트 ${p.detail[i].sheet.join(" ")}`).join("\n")}`;
+${js.map((i) => `- ${vs[i].ko}: ${proportionLine(p.detail[i])}\n  모델 ${p.detail[i].model.join(" ")}\n  시트 ${p.detail[i].sheet.join(" ")}`).join("\n")}${hole ? `\n${hole}` : ""}`;
 }
 
-const overlayGuide = `겹침 그림은 두 실루엣을 같은 크기로 맞춰 겹친 것입니다(회색 = 같이 찬 곳, 빨강 = 기준에만 있는 곳, 파랑 = 모델에만 있는 곳). 빨강은 모델에 더 채워야 할 곳, 파랑은 줄여야 할 곳입니다. 색 영역 그림은 같은 자리 맞춤으로 안쪽 색을 견준 것입니다(연한 색 = 시트와 모델이 같은 색인 곳, 진한 색 = 시트는 그 색인데 모델은 다른 색이거나 빈 곳, 짙은 회색 = 시트에는 없는데 모델만 찬 곳). 진한 색이 보이는 자리에 그 색 부품이 와야 합니다(예: 몸통 한가운데 진한 분홍 세로 띠 = 리본이 거기까지 이어져야 함). 실루엣이 맞아도 색 영역이 어긋나면 부품의 길이, 굵기, 자리가 틀린 것입니다. 폭 비교 그림은 두 실루엣의 높이별 폭을 높이와 가장 넓은 폭에 맞춰 가운데로 모아 겹친 것입니다(회색 = 같은 폭, 빨강 = 시트가 더 넓은 높이, 파랑 = 모델이 더 넓은 높이, 왼쪽 검은 눈금 = 기준을 넘은 줄). 몸통이 홀쭉하거나 뚜껑만 튀어나온 것, 바닥 모서리의 둥근 정도가 여기서 보입니다. 세 그림에서 가장 큰 어긋남부터 고치세요.`;
+const overlayGuide = `겹침 그림은 두 실루엣을 같은 크기로 맞춰 겹친 것입니다(회색 = 같이 찬 곳, 빨강 = 기준에만 있는 곳, 파랑 = 모델에만 있는 곳). 빨강은 모델에 더 채워야 할 곳, 파랑은 줄여야 할 곳입니다. 색 영역 그림은 같은 자리 맞춤으로 안쪽 색을 견준 것입니다(연한 색 = 시트와 모델이 같은 색인 곳, 진한 색 = 시트는 그 색인데 모델은 다른 색이거나 빈 곳, 짙은 회색 = 시트에는 없는데 모델만 찬 곳). 진한 색이 보이는 자리에 그 색 부품이 와야 합니다(예: 몸통 한가운데 진한 분홍 세로 띠 = 리본이 거기까지 이어져야 함). 실루엣이 맞아도 색 영역이 어긋나면 부품의 길이, 굵기, 자리가 틀린 것입니다. 폭 비교 그림은 두 실루엣의 높이별 폭을 높이와 가장 넓은 폭에 맞춰 가운데로 모아 겹친 것입니다(회색 = 같은 폭, 빨강 = 시트가 더 넓은 높이, 파랑 = 모델이 더 넓은 높이, 왼쪽 검은 눈금 = 기준을 넘은 줄). 몸통이 홀쭉하거나 뚜껑만 튀어나온 것, 바닥 모서리의 둥근 정도가 여기서 보입니다. 구멍 그림은 물체 안에 갇힌 바탕(고리 구멍, 손잡이 안쪽)만 따로 견준 것입니다(회색 = 같은 자리의 구멍, 빨강 = 시트에만 있는 구멍이라 모델에서 더 뚫어야 할 곳, 파랑 = 모델에만 있는 구멍이라 메워야 할 곳, 구멍이 없으면 빈칸). 세 그림에서 가장 큰 어긋남부터 고치세요.`;
 const boardGuide = (kind: Kind) =>
   kind === "char"
-    ? `첨부한 그림은 비교판입니다. 맨 윗줄은 기준 시트 다섯 방향(왼쪽부터 ${viewsOf("char").map((v) => v.ko).join(", ")}), 둘째 줄은 지금 모델을 Blender 로 같은 각도에서 찍은 그림, 셋째 줄은 겹침 그림, 넷째 줄은 색 영역 그림, 다섯째 줄은 폭 비교 그림입니다. ${overlayGuide} 각도별 윤곽 폭이 시트와 3~5% 안으로 맞아야 합니다.`
-    : `첨부한 그림은 비교판입니다. 위부터 정면, 3/4, 옆 줄이고, 칸은 왼쪽부터 기준 시트, 지금 모델을 Blender 로 찍은 그림, 겹침 그림, 색 영역 그림, 폭 비교 그림입니다. ${overlayGuide}`;
+    ? `첨부한 그림은 비교판입니다. 맨 윗줄은 기준 시트 다섯 방향(왼쪽부터 ${viewsOf("char").map((v) => v.ko).join(", ")}), 둘째 줄은 지금 모델을 Blender 로 같은 각도에서 찍은 그림, 셋째 줄은 겹침 그림, 넷째 줄은 색 영역 그림, 다섯째 줄은 폭 비교 그림, 여섯째 줄은 구멍 그림입니다. ${overlayGuide} 각도별 윤곽 폭이 시트와 3~5% 안으로 맞아야 합니다.`
+    : `첨부한 그림은 비교판입니다. 위부터 정면, 3/4, 옆 줄이고, 칸은 왼쪽부터 기준 시트, 지금 모델을 Blender 로 찍은 그림, 겹침 그림, 색 영역 그림, 폭 비교 그림, 여섯째 칸은 구멍 그림입니다. ${overlayGuide}`;
 
 /** 시트 픽셀 실측을 글로. 눈대중 대신 이 숫자로 치수를 잡게 한다 */
 export function measureText(kind: Kind, measures: readonly (Measure | null)[]): string {

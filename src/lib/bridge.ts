@@ -114,7 +114,7 @@ export async function uploadSheet(file: Blob): Promise<string> {
 export type Method = 'dsl' | 'bpy'
 export type Kind = 'icon' | 'char'
 /** scores, mean 은 실루엣 겹침, color 는 색 영역 겹침(옛 기록에는 없음), total 은 둘의 평균 */
-export type RunRound = { n: number; model?: string; board: string; views: Record<string, string>; scores: number[]; mean: number; color?: { views: number[]; mean: number }; prop?: { views: number[]; score: number }; total?: number; glb: string; notes: string[] }
+export type RunRound = { n: number; model?: string; board: string; views: Record<string, string>; scores: number[]; mean: number; color?: { views: number[]; mean: number }; prop?: { views: number[]; score: number }; hole?: { views: (number | null)[]; score: number | null }; total?: number; glb: string; notes: string[] }
 export type Run = { id: string; kind?: Kind; prompt: string; agent: AgentId; method: Method; sheet: string; rounds: RunRound[]; stopped?: string }
 export type ModelOpts = { agent: AgentId; kind?: Kind; model?: string; prompt: string; method: Method; sheet: string; rounds: number; note?: string; existingIds: string[]; runId?: string }
 /** 모델링 회차를 시작한다. runId 가 있으면 그 작업에 이어서 더 돈다 */

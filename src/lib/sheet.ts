@@ -32,6 +32,8 @@ export const STOP_COLOR = 0.7
 /** 줄별 폭 차이 허용(가장 넓은 폭 = 1). 비율 점수 = 1 - 가장 큰 차이라 기준은 0.95 */
 export const STOP_WIDTH = 0.05
 export const STOP_PROP = 1 - STOP_WIDTH
+/** 구멍 점수(holes.ts, 정면 기준). 시트에 구멍이 없으면 건너뛰어 통과. 기준의 근거는 PROGRESS.md 12-11 구멍 점수 절 */
+export const STOP_HOLE = 0.75
 export const MAX_ROUNDS = 3
 /** 한 번에 그리는 시트 수. 한도를 다른 세션과 나눠 써서 많이 뽑지 않음 */
 export const SHEET_COUNT = { min: 1, max: 3, def: 2 }
@@ -70,7 +72,7 @@ export function splitPanels(img: Img, n = 3, opt: MaskOpt = {}): Img[] {
 }
 
 /** 바깥과 이어지지 않은 구멍(손잡이 안쪽 같은 곳)은 채운다 */
-function fillHoles(m: Mask): Mask {
+export function fillHoles(m: Mask): Mask {
   const { w, h, on } = m
   const out = new Uint8Array(on)
   const seen = new Uint8Array(w * h)
@@ -272,13 +274,13 @@ export function measureMask(m: Mask, rows = 8): Measure | null {
 }
 
 type Opt = number | null | undefined
-/** 기준을 넘었는지: 실루엣, 색 영역, 비율 셋 다. 점수가 없는 옛 기록(null)은 있는 것만 본다 */
-export const reached = (sil: number, color: Opt, prop?: Opt, target = STOP_IOU, colorTarget = STOP_COLOR, propTarget = STOP_PROP) => sil >= target && (color == null || color >= colorTarget) && (prop == null || prop >= propTarget)
-/** 멈춤 판정: 세 점수가 기준을 넘었거나 회차를 다 썼다 */
-export const shouldStop = (sil: number, color: Opt, prop: Opt, rounds: number, max = MAX_ROUNDS, target = STOP_IOU, colorTarget = STOP_COLOR) => reached(sil, color, prop, target, colorTarget) || rounds >= max
-/** 종합 점수: 실루엣, 색 영역, 비율의 평균. 가장 좋은 회차를 고를 때 쓴다. 없는 점수는 빼고 평균 */
-export function totalScore(sil: number, color: Opt, prop?: Opt): number {
-  const v = [sil, color, prop].filter((x): x is number => x != null)
+/** 기준을 넘었는지: 실루엣, 색 영역, 비율, 구멍 넷 다. 점수가 없는 옛 기록과 건너뛴 구멍 점수(null)는 있는 것만 본다 */
+export const reached = (sil: number, color: Opt, prop?: Opt, target = STOP_IOU, colorTarget = STOP_COLOR, propTarget = STOP_PROP, hole?: Opt, holeTarget = STOP_HOLE) => sil >= target && (color == null || color >= colorTarget) && (prop == null || prop >= propTarget) && (hole == null || hole >= holeTarget)
+/** 멈춤 판정: 점수들이 기준을 넘었거나 회차를 다 썼다 */
+export const shouldStop = (sil: number, color: Opt, prop: Opt, rounds: number, max = MAX_ROUNDS, target = STOP_IOU, colorTarget = STOP_COLOR, hole?: Opt) => reached(sil, color, prop, target, colorTarget, STOP_PROP, hole) || rounds >= max
+/** 종합 점수: 실루엣, 색 영역, 비율, 구멍의 평균. 가장 좋은 회차를 고를 때 쓴다. 없는 점수는 빼고 평균 */
+export function totalScore(sil: number, color: Opt, prop?: Opt, hole?: Opt): number {
+  const v = [sil, color, prop, hole].filter((x): x is number => x != null)
   return Math.round((v.reduce((p, q) => p + q, 0) / v.length) * 1000) / 1000
 }
 
