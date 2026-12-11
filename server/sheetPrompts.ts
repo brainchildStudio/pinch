@@ -1,4 +1,5 @@
-import { STOP_COLOR, STOP_IOU, viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
+import { STOP_COLOR, STOP_IOU, STOP_PROP, STOP_WIDTH, viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
+import { judgedViews, proportionLine, type PropScore } from "../src/lib/proportion.ts";
 import { regionLine, type ColorScore } from "../src/lib/colorScore.ts";
 import { shapeExamples, shapeToolGuide } from "./shapeGuide.ts";
 
@@ -50,24 +51,31 @@ export const dslSheetNote = `
 첨부한 그림 한 장은 이 아이콘의 기준 시트입니다. 같은 물건을 왼쪽부터 정면, 3/4, 옆모습으로 그렸습니다. 정의는 이 그림의 실루엣, 비율, 부품 배치, 색 역할을 최대한 똑같이 따라야 합니다. 그림에 없는 부품은 더하지 않습니다. 정면, 3/4, 옆모습이 모두 그림과 맞아야 합니다.
 `;
 
-type ScoreIn = { views: readonly number[]; mean: number; color?: ColorScore };
-/** 점수 글: 실루엣 겹침 한 줄, 색 영역 겹침은 시점마다 묶음별 점수와 빠진 곳, 넘친 곳 */
+type ScoreIn = { views: readonly number[]; mean: number; color?: ColorScore; prop?: PropScore };
+/** 점수 글: 실루엣 겹침 한 줄, 색 영역 겹침은 시점마다 묶음별 점수와 빠진 곳, 넘친 곳, 비율은 시점마다 어긋난 줄 묶음 */
 export function scoreLine(kind: Kind, s: ScoreIn): string {
   const vs = viewsOf(kind);
   const sil = `실루엣 겹침: ${vs.map((v, i) => `${v.ko} ${s.views[i]}`).join(", ")}, 평균 ${s.mean} (1 이 완전히 같음, 기준 ${STOP_IOU})${kind === "char" ? ". 시트끼리 어긋나면 정면을 기준으로 삼습니다." : ""}`;
   if (!s.color) return sil;
   const c = s.color;
-  return `${sil}
-색 영역 겹침: ${vs.map((v, i) => `${v.ko} ${c.views[i]}`).join(", ")}, 평균 ${c.mean} (기준 ${STOP_COLOR}). 두 점수가 모두 기준을 넘어야 끝납니다.
+  const colors = `색 영역 겹침: ${vs.map((v, i) => `${v.ko} ${c.views[i]}`).join(", ")}, 평균 ${c.mean} (기준 ${STOP_COLOR}).
 색 영역별(시트의 색 묶음마다 점수. 빠진 곳 = 시트에는 그 색이 있는데 모델에는 없는 넓이, 넘친 곳 = 모델에만 그 색이 있는 넓이, 괄호는 몰린 자리):
 ${vs.map((v, i) => `- ${v.ko}: ${regionLine({ iou: c.views[i], regions: c.regions[i] ?? [] })}`).join("\n")}`;
+  if (!s.prop) return `${sil}\n${colors}\n두 점수가 모두 기준을 넘어야 끝납니다.`;
+  const p = s.prop;
+  const js = judgedViews(kind);
+  return `${sil}
+${colors}
+비율: ${js.map((i) => `${vs[i].ko} ${p.views[i]}`).join(", ")}, 가장 낮은 값 ${p.score} (1 - 줄별 폭 차이의 최대, 기준 ${STOP_PROP} = 모든 줄의 폭 차이 ${STOP_WIDTH} 안). 세 점수가 모두 기준을 넘어야 끝납니다.
+비율별(실루엣을 위에서 아래로 ${p.detail[js[0]]?.sheet.length ?? 0}줄로 나눠 잰 폭, 가장 넓은 폭 = 1. 아래는 시트와 어긋난 부위입니다. 그 부위의 폭을 시트 값에 맞추세요):
+${js.map((i) => `- ${vs[i].ko}: ${proportionLine(p.detail[i])}\n  모델 ${p.detail[i].model.join(" ")}\n  시트 ${p.detail[i].sheet.join(" ")}`).join("\n")}`;
 }
 
-const overlayGuide = `겹침 그림은 두 실루엣을 같은 크기로 맞춰 겹친 것입니다(회색 = 같이 찬 곳, 빨강 = 기준에만 있는 곳, 파랑 = 모델에만 있는 곳). 빨강은 모델에 더 채워야 할 곳, 파랑은 줄여야 할 곳입니다. 색 영역 그림은 같은 자리 맞춤으로 안쪽 색을 견준 것입니다(연한 색 = 시트와 모델이 같은 색인 곳, 진한 색 = 시트는 그 색인데 모델은 다른 색이거나 빈 곳, 짙은 회색 = 시트에는 없는데 모델만 찬 곳). 진한 색이 보이는 자리에 그 색 부품이 와야 합니다(예: 몸통 한가운데 진한 분홍 세로 띠 = 리본이 거기까지 이어져야 함). 실루엣이 맞아도 색 영역이 어긋나면 부품의 길이, 굵기, 자리가 틀린 것입니다. 두 그림에서 가장 큰 어긋남부터 고치세요.`;
+const overlayGuide = `겹침 그림은 두 실루엣을 같은 크기로 맞춰 겹친 것입니다(회색 = 같이 찬 곳, 빨강 = 기준에만 있는 곳, 파랑 = 모델에만 있는 곳). 빨강은 모델에 더 채워야 할 곳, 파랑은 줄여야 할 곳입니다. 색 영역 그림은 같은 자리 맞춤으로 안쪽 색을 견준 것입니다(연한 색 = 시트와 모델이 같은 색인 곳, 진한 색 = 시트는 그 색인데 모델은 다른 색이거나 빈 곳, 짙은 회색 = 시트에는 없는데 모델만 찬 곳). 진한 색이 보이는 자리에 그 색 부품이 와야 합니다(예: 몸통 한가운데 진한 분홍 세로 띠 = 리본이 거기까지 이어져야 함). 실루엣이 맞아도 색 영역이 어긋나면 부품의 길이, 굵기, 자리가 틀린 것입니다. 폭 비교 그림은 두 실루엣의 높이별 폭을 높이와 가장 넓은 폭에 맞춰 가운데로 모아 겹친 것입니다(회색 = 같은 폭, 빨강 = 시트가 더 넓은 높이, 파랑 = 모델이 더 넓은 높이, 왼쪽 검은 눈금 = 기준을 넘은 줄). 몸통이 홀쭉하거나 뚜껑만 튀어나온 것, 바닥 모서리의 둥근 정도가 여기서 보입니다. 세 그림에서 가장 큰 어긋남부터 고치세요.`;
 const boardGuide = (kind: Kind) =>
   kind === "char"
-    ? `첨부한 그림은 비교판입니다. 맨 윗줄은 기준 시트 다섯 방향(왼쪽부터 ${viewsOf("char").map((v) => v.ko).join(", ")}), 둘째 줄은 지금 모델을 Blender 로 같은 각도에서 찍은 그림, 셋째 줄은 겹침 그림, 넷째 줄은 색 영역 그림입니다. ${overlayGuide} 각도별 윤곽 폭이 시트와 3~5% 안으로 맞아야 합니다.`
-    : `첨부한 그림은 비교판입니다. 위부터 정면, 3/4, 옆 줄이고, 칸은 왼쪽부터 기준 시트, 지금 모델을 Blender 로 찍은 그림, 겹침 그림, 색 영역 그림입니다. ${overlayGuide}`;
+    ? `첨부한 그림은 비교판입니다. 맨 윗줄은 기준 시트 다섯 방향(왼쪽부터 ${viewsOf("char").map((v) => v.ko).join(", ")}), 둘째 줄은 지금 모델을 Blender 로 같은 각도에서 찍은 그림, 셋째 줄은 겹침 그림, 넷째 줄은 색 영역 그림, 다섯째 줄은 폭 비교 그림입니다. ${overlayGuide} 각도별 윤곽 폭이 시트와 3~5% 안으로 맞아야 합니다.`
+    : `첨부한 그림은 비교판입니다. 위부터 정면, 3/4, 옆 줄이고, 칸은 왼쪽부터 기준 시트, 지금 모델을 Blender 로 찍은 그림, 겹침 그림, 색 영역 그림, 폭 비교 그림입니다. ${overlayGuide}`;
 
 /** 시트 픽셀 실측을 글로. 눈대중 대신 이 숫자로 치수를 잡게 한다 */
 export function measureText(kind: Kind, measures: readonly (Measure | null)[]): string {

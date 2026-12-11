@@ -26,9 +26,12 @@ export const viewsOf = (kind: Kind): ViewDef[] => (kind === 'char' ? CHAR_VIEWS 
 export const maskOptOf = (kind: Kind): MaskOpt => (kind === 'char' ? { corner: true } : {})
 /** 멈춤 판정에 쓰는 점수: 아이콘은 평균, 캐릭터는 정면(시트끼리 어긋나면 정면 기준) */
 export const stopScore = (kind: Kind, s: { views: readonly number[]; mean: number }) => (kind === 'char' ? (s.views[0] ?? 0) : s.mean)
-/** 한 회차가 멈추는 점수와 최대 회차. 실루엣 겹침과 색 영역 겹침(colorScore.ts)이 둘 다 넘어야 멈춘다. 기준의 근거는 PROGRESS.md 12-11 색 영역 점수 절 */
+/** 한 회차가 멈추는 점수와 최대 회차. 실루엣 겹침, 색 영역 겹침(colorScore.ts), 비율(proportion.ts)이 셋 다 넘어야 멈춘다. 기준의 근거는 PROGRESS.md 12-11 색 영역 점수 절과 비율 점수 절 */
 export const STOP_IOU = 0.9
 export const STOP_COLOR = 0.7
+/** 줄별 폭 차이 허용(가장 넓은 폭 = 1). 비율 점수 = 1 - 가장 큰 차이라 기준은 0.95 */
+export const STOP_WIDTH = 0.05
+export const STOP_PROP = 1 - STOP_WIDTH
 export const MAX_ROUNDS = 3
 /** 한 번에 그리는 시트 수. 한도를 다른 세션과 나눠 써서 많이 뽑지 않음 */
 export const SHEET_COUNT = { min: 1, max: 3, def: 2 }
@@ -197,7 +200,7 @@ export function scoreViews(sheetPanels: Img[], modelViews: Img[], sheetOpt: Mask
   return { views, mean: round3(views.reduce((a, b) => a + b, 0) / (views.length || 1)) }
 }
 
-/** 시트 픽셀 실측: 실루엣 가로/세로 비율과 높이별 폭(위에서 아래로 rows 줄, 가장 넓은 폭 = 1) */
+/** 시트 픽셀 실측: 실루엣 가로/세로 비율과 높이별 폭(위에서 아래로 rows 줄, 가장 넓은 폭 = 1). 한 줄의 폭은 그 줄에 든 픽셀 줄들의 평균(둥근 모서리가 값에 드러남) */
 export type Measure = { aspect: number; widths: number[] }
 export function measureMask(m: Mask, rows = 8): Measure | null {
   const bb = bboxOf(m)
@@ -205,26 +208,35 @@ export function measureMask(m: Mask, rows = 8): Measure | null {
   const bw = bb.x1 - bb.x0 + 1
   const bh = bb.y1 - bb.y0 + 1
   const raw = Array.from({ length: rows }, (_, r) => {
-    const y = Math.min(bb.y1, bb.y0 + Math.floor(((r + 0.5) * bh) / rows))
-    let x0 = -1
-    let x1 = -1
-    for (let x = bb.x0; x <= bb.x1; x++)
-      if (m.on[y * m.w + x]) {
-        if (x0 < 0) x0 = x
-        x1 = x
-      }
-    return x0 < 0 ? 0 : x1 - x0 + 1
+    const ya = bb.y0 + Math.floor((r * bh) / rows)
+    const yb = Math.max(ya + 1, bb.y0 + Math.floor(((r + 1) * bh) / rows))
+    let sum = 0
+    for (let y = ya; y < yb; y++) {
+      let x0 = -1
+      let x1 = -1
+      for (let x = bb.x0; x <= bb.x1; x++)
+        if (m.on[y * m.w + x]) {
+          if (x0 < 0) x0 = x
+          x1 = x
+        }
+      if (x0 >= 0) sum += x1 - x0 + 1
+    }
+    return sum / (yb - ya)
   })
   const max = Math.max(1, ...raw)
   return { aspect: Math.round((bw / bh) * 100) / 100, widths: raw.map((w) => Math.round((w / max) * 100) / 100) }
 }
 
-/** 기준을 넘었는지: 실루엣과 색 영역 둘 다. 색 영역 점수가 없는 옛 기록(null)은 실루엣만 본다 */
-export const reached = (sil: number, color: number | null | undefined, target = STOP_IOU, colorTarget = STOP_COLOR) => sil >= target && (color == null || color >= colorTarget)
-/** 멈춤 판정: 두 점수가 기준을 넘었거나 회차를 다 썼다 */
-export const shouldStop = (sil: number, color: number | null | undefined, rounds: number, max = MAX_ROUNDS, target = STOP_IOU, colorTarget = STOP_COLOR) => reached(sil, color, target, colorTarget) || rounds >= max
-/** 종합 점수: 실루엣과 색 영역의 평균. 가장 좋은 회차를 고를 때 쓴다. 색 영역 점수가 없으면 실루엣 그대로 */
-export const totalScore = (sil: number, color: number | null | undefined) => (color == null ? sil : Math.round(((sil + color) / 2) * 1000) / 1000)
+type Opt = number | null | undefined
+/** 기준을 넘었는지: 실루엣, 색 영역, 비율 셋 다. 점수가 없는 옛 기록(null)은 있는 것만 본다 */
+export const reached = (sil: number, color: Opt, prop?: Opt, target = STOP_IOU, colorTarget = STOP_COLOR, propTarget = STOP_PROP) => sil >= target && (color == null || color >= colorTarget) && (prop == null || prop >= propTarget)
+/** 멈춤 판정: 세 점수가 기준을 넘었거나 회차를 다 썼다 */
+export const shouldStop = (sil: number, color: Opt, prop: Opt, rounds: number, max = MAX_ROUNDS, target = STOP_IOU, colorTarget = STOP_COLOR) => reached(sil, color, prop, target, colorTarget) || rounds >= max
+/** 종합 점수: 실루엣, 색 영역, 비율의 평균. 가장 좋은 회차를 고를 때 쓴다. 없는 점수는 빼고 평균 */
+export function totalScore(sil: number, color: Opt, prop?: Opt): number {
+  const v = [sil, color, prop].filter((x): x is number => x != null)
+  return Math.round((v.reduce((p, q) => p + q, 0) / v.length) * 1000) / 1000
+}
 
 /** 점수가 가장 높은 회차 번호(같으면 나중 것) */
 export function bestRound(scores: readonly number[]): number {
@@ -297,10 +309,10 @@ export function overlayCell(a: Mask, b: Mask): Img {
 /** 비교판. 에이전트와 사람이 같이 본다.
  *  기본(아이콘): 시점마다 한 줄, 왼쪽부터 시트 | 모델 | 겹침.
  *  across(캐릭터): 시점마다 한 칸씩 가로로, 위부터 시트 줄 | 모델 줄 | 겹침 줄
- *  extra 가 있으면 시점마다 칸 하나를 더 붙인다(색 영역 칸, cell x cell) */
-export function composeBoard(sheetPanels: Img[], modelViews: Img[], cell = 256, o: { across?: boolean; sheetOpt?: MaskOpt; extra?: Img[] } = {}): Img {
+ *  extra 는 더 붙이는 칸 종류들(색 영역 칸, 폭 비교 칸). 종류마다 시점별 그림(cell x cell) */
+export function composeBoard(sheetPanels: Img[], modelViews: Img[], cell = 256, o: { across?: boolean; sheetOpt?: MaskOpt; extra?: Img[][] } = {}): Img {
   const n = sheetPanels.length
-  const kinds = o.extra ? 4 : 3
+  const kinds = 3 + (o.extra?.length ?? 0)
   const cols = o.across ? n : kinds
   const rows = o.across ? kinds : n
   const w = cell * cols
@@ -317,7 +329,7 @@ export function composeBoard(sheetPanels: Img[], modelViews: Img[], cell = 256, 
     put(fitCell(cropToMask(p, a), cell), 0, r)
     put(fitCell(cropToMask(modelViews[r], b), cell), 1, r)
     put(overlayCell(normalizeMask(a, cell), normalizeMask(b, cell)), 2, r)
-    if (o.extra) put(o.extra[r], 3, r)
+    o.extra?.forEach((imgs, j) => put(imgs[r], 3 + j, r))
   })
   // 칸 사이 가는 선
   for (let i = 1; i < cols; i++) for (let y = 0; y < h; y++) out.set([210, 210, 210, 255], (y * w + i * cell) * 4)

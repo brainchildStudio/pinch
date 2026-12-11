@@ -51,4 +51,15 @@ describe('시트 프롬프트', () => {
     expect(b).not.toContain('넘친 곳 2%')
     expect(b).not.toContain(String.fromCharCode(0x2014))
   })
+  test('고침 글은 비율 점수와 어긋난 부위를 정면과 옆만 담는다', () => {
+    const color = { views: [0.7, 0.7, 0.7], mean: 0.7, regions: [[], [], []] }
+    const flat = Array(10).fill(0)
+    const side = { score: 0.91, sheet: [0.31, 0.44, 0.86, 1, 0.95, 0.88, 0.88, 0.88, 0.88, 0.74], model: [0.3, 0.45, 0.95, 1, 0.94, 0.79, 0.79, 0.79, 0.79, 0.69], over: [0, 0, 0, 0, 0, -0.069, -0.09, -0.09, -0.048, 0], aspect: 0.74, sheetAspect: 0.69 }
+    const ok = { score: 1, sheet: side.sheet, model: side.sheet, over: flat, aspect: 0.78, sheetAspect: 0.78 }
+    const prop = { views: [1, 0.6, 0.91], score: 0.91, detail: [ok, { ...side, score: 0.6 }, side] }
+    const b = bpyFixPrompt('선물', 'x', 2, 3, { views: [0.9, 0.9, 0.9], mean: 0.9, color, prop }, '')
+    for (const w of ['비율: 정면 1, 옆 0.91, 가장 낮은 값 0.91', '기준 0.95', '- 옆: 아래쪽(위에서 6~8줄) 폭 0.79, 시트 0.88, 10% 좁음 / 전체 가로/세로 0.74, 시트 0.69, 7% 넓음', '- 정면: 줄별 폭 차이 기준 안', '폭 비교 그림', '세 점수가 모두']) expect(b).toContain(w)
+    expect(b).not.toContain('3/4 0.6')
+    expect(b).not.toContain(String.fromCharCode(0x2014))
+  })
 })

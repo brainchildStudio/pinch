@@ -1,5 +1,5 @@
 // 색 영역 점수 화면 캡처: 모델링 회차에 실루엣과 색 영역 점수가 나란히 나오는지. pnpm dev + pnpm bridge 를 먼저 띄운다.
-//   BASE=http://localhost:5196 RUNS=<이름:run 번호,이름:run 번호> SHEET=<시트 주소> node e2e/color-score.ts
+//   BASE=http://localhost:5196 RUNS=<이름:run 번호,이름:run 번호> SHEET=<시트 주소> [SHOTS=docs/shots/<폴더>] node e2e/color-score.ts
 // 시트 그리기와 모델링 시작 응답만 이미 만든 결과로 바꿔 끼운다(e2e/sheet.ts 와 같은 방식). 새 그림은 그리지 않는다.
 import { chromium } from "playwright";
 import { copyFileSync, mkdirSync } from "node:fs";
@@ -10,7 +10,7 @@ const runs = (process.env.RUNS ?? "").split(",").filter(Boolean).map((s) => s.sp
 const sheet = process.env.SHEET ?? "";
 if (!runs.length || !sheet) throw new Error("RUNS 와 SHEET 가 필요해요");
 const root = resolve(import.meta.dirname, "..");
-const shots = resolve(root, "docs/shots/1211-color-score");
+const shots = resolve(root, process.env.SHOTS ?? "docs/shots/1211-color-score");
 mkdirSync(shots, { recursive: true });
 
 const browser = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--mute-audio"] });

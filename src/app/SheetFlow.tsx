@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
 import type { Asset } from '../lib/assets.ts'
 import { getRun, startFinish, startModel, startSheet, uploadSheet, waitJob, type AgentId, type Health, type Kind, type Method, type Run, type SheetItem } from '../lib/bridge.ts'
-import { MAX_ROUNDS, SHEET_COUNT, STOP_COLOR, STOP_IOU, bestRound, reached } from '../lib/sheet.ts'
+import { MAX_ROUNDS, SHEET_COUNT, STOP_COLOR, STOP_IOU, STOP_PROP, bestRound, reached } from '../lib/sheet.ts'
 import { Button, Seg } from './kit'
 
 type Phase = 'request' | 'sheet' | 'model' | 'done'
@@ -251,6 +251,7 @@ export function SheetFlow({ agent, assetIds, health: h, onIconCreated, onPreview
                 <span className="k-m" data-testid={`sheet-score-${i}`}>
                   {t('s.score', { mean: r.mean.toFixed(3) })}
                   {r.color && ` · ${t('s.scoreColor', { mean: r.color.mean.toFixed(3) })}`}
+                  {r.prop && ` · ${t('s.scoreProp', { mean: r.prop.score.toFixed(3) })}`}
                 </span>
                 {i === best && <span className="k-chip">{t('s.best')}</span>}
                 <small className="k-m"> {run.agent} {r.model || t('s.modelDefault')}</small>
@@ -262,6 +263,12 @@ export function SheetFlow({ agent, assetIds, health: h, onIconCreated, onPreview
                   <>
                     <br />
                     {t('s.colorLabel')} {viewLine(r.color.views)}
+                  </>
+                )}
+                {r.prop && (
+                  <>
+                    <br />
+                    {t('s.propLabel')} {kind === 'char' ? t('s.propViewsChar', { a: r.prop.views[0] }) : t('s.propViews', { a: r.prop.views[0], c: r.prop.views[2] })}
                   </>
                 )}
               </small>
@@ -284,7 +291,7 @@ export function SheetFlow({ agent, assetIds, health: h, onIconCreated, onPreview
               )}
             </figure>
           ))}
-          {last && <p className="k-note">{reached(kind === 'char' ? last.scores[0] : last.mean, last.color && (kind === 'char' ? last.color.views[0] : last.color.mean)) ? t('s.reachedTarget', { t: STOP_IOU, c: STOP_COLOR }) : t('s.stoppedMax')}</p>}
+          {last && <p className="k-note">{reached(kind === 'char' ? last.scores[0] : last.mean, last.color && (kind === 'char' ? last.color.views[0] : last.color.mean), last.prop?.score) ? t('s.reachedTarget', { t: STOP_IOU, c: STOP_COLOR, p: STOP_PROP }) : t('s.stoppedMax')}</p>}
           <p className="k-note">{t('s.checkLight')}</p>
           {run.stopped && <p className="k-note is-err">{run.stopped}</p>}
           {!added && (
