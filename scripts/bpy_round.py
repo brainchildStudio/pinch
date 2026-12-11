@@ -1,4 +1,4 @@
-# 에이전트가 쓴 Blender 파이썬 한 회차: 스크립트로 모델을 만들고, 같은 조명과 카메라로 정면, 3/4, 옆을 찍고, glb 를 내보낸다.
+# 에이전트가 쓴 Blender 파이썬 한 회차: 스크립트(도형 도구로 쓴 build() 또는 맨 bpy)로 모델을 만들고, 같은 조명과 카메라로 정면, 3/4, 옆을 찍고, glb 를 내보낸다.
 # blender -b --python bpy_round.py -- --harness <하네스> --script <모델.py> --out <폴더> --name <접두> [--views 이름:각도,...]
 # 브리지가 sandbox-exec 안에서만 부른다(작업 폴더 밖 쓰기, 네트워크 막힘). 하네스는 읽기만 하고 clay_build.py 는 exec 로 불러 쓴다.
 import bpy, bmesh, json, math, os, sys
@@ -49,9 +49,18 @@ def smooth(ob):
     return ob
 
 
+# 도형 도구(scripts/shape_tools.py). 모양 만드는 함수만 넘긴다. 그쪽 run()·stage()(카메라, 조명, 렌더, 내보내기)는 넘기지 않는다
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import shape_tools
+
+shape_tools._S.update(preset="plain", parts=[], mats={})  # 색 이름이나 hex 를 주면 mat() 과 같은 민무늬 재질(거칠기 0.55)
+TOOLS = ("ball", "sbox", "rbox", "cyl", "torus", "tube", "lathe", "slab", "puff", "spline", "round_poly", "move", "fuse", "stick", "hit", "subsurf", "plain", "PALETTE")
+
 src = open(opt["script"]).read()
-ns = {"bpy": bpy, "bmesh": bmesh, "math": math, "Vector": Vector, "mat": mat, "smooth": smooth, "__name__": "agent_model"}
+ns = {"bpy": bpy, "bmesh": bmesh, "math": math, "Vector": Vector, "mat": mat, "smooth": smooth, "__name__": "agent_model", **{k: getattr(shape_tools, k) for k in TOOLS}}
 exec(compile(src, "model.py", "exec"), ns)
+if callable(ns.get("build")):
+    ns["build"]()
 
 for ob in list(bpy.data.objects):
     if ob.type in ("LIGHT", "CAMERA"):

@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { zipSync } from 'fflate'
 import { t, useLang } from '../i18n'
 import { applyActions, describeAction, type Action } from '../lib/actions.ts'
-import { loadAssets, type Asset } from '../lib/assets.ts'
+import { groupOf, loadAssets, runtimeLook, type Asset } from '../lib/assets.ts'
 import { deleteCandidate, deleteGenerated, generatedDates, listCandidates, type CandidateBatch } from '../lib/bridge.ts'
 import { changedFiles, fetchInboxFile, goneFiles, inboxId, inboxKind, readInbox, type InboxInfo } from '../lib/inbox.ts'
 import { cleanName, loadImports, removeImport, saveImport, type ImportRec } from '../lib/imports.ts'
@@ -53,6 +53,8 @@ interface Item {
   files: Asset['files']
   thumb: string | null
   generated?: boolean
+  /** 세트 아이콘의 세트 이름 */
+  set?: string
   /** 가져온 파일(이 기기 IndexedDB 에 남는다) */
   local?: boolean
   /** Blender 폴더에서 온 파일의 원본 이름 */
@@ -111,7 +113,9 @@ function loadDoc(): Doc {
   return { state: { ...readState(stored.state), ...shared }, size, angles, firedSig: stored.firedSig ?? null }
 }
 
-const toItem = (a: Asset): Item => ({ id: a.id, name: a.name, kind: a.kind, files: a.files, thumb: a.thumb, generated: a.generated })
+const GROUP_KEYS = { base: 'aset.base', ai: 'aset.ai', import: 'aset.import', ui: 'aset.ui', money: 'aset.money', game: 'aset.game', bom: 'aset.bom' } as const
+const groupLabel = (g: string) => (g in GROUP_KEYS ? t(GROUP_KEYS[g as keyof typeof GROUP_KEYS]) : g)
+const toItem = (a: Asset): Item => ({ id: a.id, name: a.name, kind: a.kind, files: a.files, thumb: a.thumb, generated: a.generated, set: a.set })
 /** 지금 결에 맞는 파일 주소. 아이콘은 결별 파일, 나머지는 clay 하나 */
 const urlOf = (it: Item | undefined, s: SceneState) => (it ? (it.files[s.finish] ?? it.files.clay) : undefined)
 
@@ -131,7 +135,7 @@ function ThumbShot({ id }: { id: string }) {
   const state: SceneState = { ...DEFAULT_STATE, assetId: id, rotation: { x: 6, y: 30, z: 0 }, distance: 5.2, shadow: 0 }
   return (
     <div className="k-w3" style={{ width: size, height: size, position: 'fixed', top: 0, left: 0 }} data-thumb-ready={a ? '1' : '0'}>
-      <Viewport3d bare state={state} url={a ? (a.files.clay ?? undefined) : undefined} finish={want ?? (a?.kind === 'character' ? 'original' : null)} handleRef={handleRef} loadedRef={loadedRef} onChange={() => undefined} anim={NO_ANIM} onClips={() => undefined} onFaces={() => undefined} onAnimTime={() => undefined} onLoadError={() => undefined} />
+      <Viewport3d bare state={state} url={a ? (a.files.clay ?? undefined) : undefined} finish={want ?? (a && runtimeLook(a) ? 'original' : null)} handleRef={handleRef} loadedRef={loadedRef} onChange={() => undefined} anim={NO_ANIM} onClips={() => undefined} onFaces={() => undefined} onAnimTime={() => undefined} onLoadError={() => undefined} />
     </div>
   )
 }
@@ -219,6 +223,8 @@ function Workbench() {
   )
   const shown = items.filter((i) => i.kind === kind && (i.name.toLowerCase().includes(query.trim().toLowerCase()) || i.id.includes(query.trim().toLowerCase())))
   const count = (k: 'character' | 'icon') => items.filter((i) => i.kind === k).length
+  /** 묶음이 둘 이상일 때만 이름표를 보인다(세트 아이콘, 기본, AI, 가져온 파일) */
+  const grouped = new Set(shown.map(groupOf)).size > 1
   const asset = items.find((i) => i.id === state.assetId)
 
   // 되돌리기 묶음 규칙은 useHistory. 연속 값(groupKeyOf)만 묶는다
@@ -275,8 +281,8 @@ function Workbench() {
   const url = urlFor(viewItem)
   const cur = useRef({ state, url, override: false })
   cur.current = { state, url, override: !!override }
-  /** 캐릭터(가져온 파일 포함)만 재질 결을 런타임으로 바꾼다. 아이콘은 결별 파일 */
-  const charFinish = viewItem && (viewItem.kind === 'character' || viewItem.local) ? state.charFinish : null
+  /** 캐릭터(가져온 파일, 세트 아이콘 포함)만 재질 결을 런타임으로 바꾼다. 기본 아이콘은 결별 파일 */
+  const charFinish = viewItem && runtimeLook(viewItem) ? state.charFinish : null
   const flash = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 2600)
@@ -602,7 +608,7 @@ function Workbench() {
       })
     for (const sn of scenesOf(snaps)) {
       const a = items.find((i) => i.id === sn.state.assetId)
-      out.push({ key: `scene:${sn.id}`, kind: 'scene', name: sn.name, thumb: sn.thumb, finishes: [finishOf(sn.state, !!a && (a.kind === 'character' || !!a.local))], at: sn.at })
+      out.push({ key: `scene:${sn.id}`, kind: 'scene', name: sn.name, thumb: sn.thumb, finishes: [finishOf(sn.state, !!a && runtimeLook(a))], at: sn.at })
     }
     return out
   }, [items, batches, snaps, dates, names])
@@ -706,7 +712,8 @@ function Workbench() {
   const bg = state.background
   const clip = clips.find((c) => c.name === anim.clip)
   const fileName = exportFileName(state.assetId, r)
-  const isChar = !!asset && (asset.kind === 'character' || !!asset.local)
+  // 세트 아이콘도 결을 런타임으로 바꾸니 캐릭터 쪽 결 칸(원본, 클레이, 유광, 유리)을 쓴다. 표정, 자세, 클립 칸은 모델에 있을 때만 보인다
+  const isChar = !!asset && runtimeLook(asset)
   const hasFinishes = !!asset?.files.gloss
   const fix = () => {
     commit(() => enforce(fixPlan.state))
@@ -852,8 +859,15 @@ function Workbench() {
               </div>
             ) : (
               <ul className="k3-alist" aria-label={t('w3.fileList')} data-testid="asset-list">
-                {shown.map((it) => (
-                  <li key={it.id} className={`k3-as ${state.assetId === it.id ? 'is-on' : ''}`}>
+                {shown.map((it, idx) => (
+                  <Fragment key={it.id}>
+                  {grouped && groupOf(it) !== (idx ? groupOf(shown[idx - 1]) : '') && (
+                    <li className="k3-agroup" data-group={groupOf(it)}>
+                      <span>{groupLabel(groupOf(it))}</span>
+                      <b className="k-m">{shown.filter((x) => groupOf(x) === groupOf(it)).length}</b>
+                    </li>
+                  )}
+                  <li className={`k3-as ${state.assetId === it.id ? 'is-on' : ''}`}>
                     {renaming === it.id ? (
                       <input className="k3-ren k-input" defaultValue={it.name} aria-label={t('p.rename')} data-rename={it.id} autoFocus onFocus={(e) => e.currentTarget.select()} onBlur={(e) => rename(it, e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = it.name; setRenaming(null) } }} />
                     ) : (
@@ -882,6 +896,7 @@ function Workbench() {
                         </button>
                       ))}
                   </li>
+                  </Fragment>
                 ))}
               </ul>
             )}

@@ -1,4 +1,5 @@
 import { viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
+import { shapeExamples, shapeToolGuide } from "./shapeGuide.ts";
 
 // 시트 먼저 흐름에 쓰는 글. 규칙은 docs/sheet-rules.md. 순수 함수라 테스트할 수 있다. 결 문장은 하네스 tools/clay/refs/prompts/clay/*.txt 를 따랐다.
 
@@ -84,17 +85,17 @@ ${def}
 `;
 }
 
-/** Blender 파이썬 직접 방식. 돌릴 때 이 준비물이 이미 있다: bpy, bmesh, math, Vector, mat(), smooth() */
+/** Blender 파이썬 직접 방식. 돌릴 때 이 준비물이 이미 있다: 도형 도구(shapeGuide.ts), bpy, bmesh, math, Vector, mat(), smooth() */
 const bpyRules = `## 환경
 - Blender 5.x 헤드리스. 장면은 이미 비어 있습니다. 모델 부품만 만드세요. 조명, 카메라, 바닥, 월드, 렌더, 내보내기는 만들지 않습니다(바깥에서 같은 조명과 같은 카메라로 정면, 3/4, 옆을 찍습니다).
-- 이미 들어 있는 것: bpy, bmesh, math, Vector(mathutils), mat(name, hex, rough=0.55, coat=0.0), smooth(obj).
-  - mat: 클레이 재질 하나. hex 는 화면 색("#53bd83"). 그림에서 본 색을 그대로 씁니다.
-  - smooth(obj): 부드러운 음영.
-- 쓸 수 있는 것: bpy.ops.mesh.primitive_*_add, bmesh, 모디파이어(Bevel, Subdivision), 곡선. 파일 읽기와 쓰기, os, sys, subprocess, open, exec, eval, 네트워크, bpy.ops.wm, 내보내기, 렌더는 금지이고 막힙니다.
-- 좌표: x 오른쪽, y 깊이(카메라는 -y 쪽에서 봅니다. 정면이 -y 를 향함), z 위. 크기는 자유(바깥에서 긴 변을 맞춥니다). 물체는 원점 근처에 만듭니다.
-- 모서리는 둥글게(Bevel 모디파이어, 세그먼트 3 이상). 부품 이름은 짧게. 그림에 없는 부품은 더하지 않습니다.
+- 이미 들어 있는 것: 아래 「도형 도구」, bpy, bmesh, math, Vector(mathutils), mat(name, hex, rough=0.55, coat=0.0), smooth(obj).
+  - mat: 클레이 재질 하나. 거칠기를 바꾸고 싶을 때만 씁니다. 보통은 도형의 색 자리에 "#53bd83" 같은 hex 를 바로 적습니다. 그림에서 본 색을 그대로 씁니다.
+- 파일 읽기와 쓰기, os, sys, subprocess, open, exec, eval, 네트워크, bpy.ops.wm, 내보내기, 렌더는 금지이고 막힙니다. import 는 쓰지 않습니다(run() 도 없습니다).
+- 부품 이름은 짧게. 그림에 없는 부품은 더하지 않습니다.
 - 치수는 눈대중으로 잡지 않습니다. 아래 「시트 실측」 숫자에서 기준 길이 하나를 1.0 으로 두고(예: 몸 반폭) 높이별 폭과 옆 두께 비율을 계산해 씁니다. 스크립트 맨 위에 그 숫자를 변수로 적습니다.
-- 부품은 따로 만들고 몸 표면의 법선 방향으로 반쯤 묻습니다(옆에서 떠 보이지 않게). 부품이 서로 닿거나 겹쳐 하나로 읽혀야 합니다.`;
+- 부품은 따로 만들고 몸 표면의 법선 방향으로 반쯤 묻습니다(옆에서 떠 보이지 않게). 부품이 서로 닿거나 겹쳐 하나로 읽혀야 합니다.
+
+${shapeToolGuide}`;
 
 const charRules = `## 캐릭터 규칙
 - 실제 펠트 인형 하나를 다섯 각도에서 찍은 시트입니다. 1등신 덩어리 몸, 점이나 호 모양 눈, 작은 입, 분홍 볼, 짧고 굵은 벙어리장갑 팔(팔꿈치처럼 꺾지 않음), 둥근 발.
@@ -103,19 +104,19 @@ const charRules = `## 캐릭터 규칙
 - 모자와 장식은 몸과 함께 돌아가야 하니 뒷면까지 입체로 만듭니다. 얼굴과 볼은 앞쪽(-y)에만 둡니다.`;
 
 const sheetIntro = (kind: Kind) => (kind === "char" ? `첨부한 그림은 이 캐릭터의 기준 시트로, 같은 캐릭터를 왼쪽부터 ${viewsOf("char").map((v) => v.ko).join(", ")} 순서로 한 줄에 그렸습니다` : "첨부한 그림은 이 아이콘의 기준 시트로, 같은 물건을 왼쪽부터 정면, 3/4, 옆모습으로 그렸습니다");
-const rulesOf = (kind: Kind) => (kind === "char" ? `${bpyRules}\n\n${charRules}` : bpyRules);
+const rulesOf = (kind: Kind, request: string) => `${bpyRules}\n\n${shapeExamples(request)}${kind === "char" ? `\n\n${charRules}` : ""}`;
 
 export function bpyPrompt(request: string, kind: Kind = "icon", measures = ""): string {
-  return `당신은 Blender 모델러입니다. ${sheetIntro(kind)}. 이 그림과 실루엣, 비율, 색이 똑같은 3D 모델을 Blender 파이썬 스크립트 하나로 만드세요.
+  return `당신은 Blender 모델러입니다. ${sheetIntro(kind)}. 이 그림과 실루엣, 비율, 색이 똑같은 3D 모델을 Blender 파이썬 스크립트 하나(도형 도구로 쓴 build() 함수)로 만드세요.
 
-${rulesOf(kind)}
+${rulesOf(kind, request)}
 
 ## 요청
 ${request}
 
 ${measures}
 ## 답
-파이썬 코드만 \`\`\`python 코드펜스 하나에 답합니다. 설명은 코드 주석 한두 줄까지만.
+파이썬 코드만 \`\`\`python 코드펜스 하나에 답합니다. \`def build():\` 를 정의하고 끝에서 부르지 않습니다. 설명은 코드 주석 한두 줄까지만.
 `;
 }
 
@@ -124,7 +125,7 @@ export function bpyFixPrompt(request: string, script: string, round: number, max
 
 ${boardGuide(kind)}
 
-${rulesOf(kind)}
+${rulesOf(kind, request)}
 
 ## 요청
 ${request}
@@ -139,6 +140,6 @@ ${script}
 \`\`\`
 
 ## 답
-고친 스크립트 전체를 \`\`\`python 코드펜스 하나에 답합니다. 잘 맞는 부분은 그대로 두고 가장 크게 어긋난 곳부터 고칩니다.
+고친 스크립트 전체를 \`\`\`python 코드펜스 하나에 답합니다. 맨 bpy 로 쓴 부분은 될 수 있으면 도형 도구로 바꿉니다. 잘 맞는 부분은 그대로 두고 가장 크게 어긋난 곳부터 고칩니다.
 `;
 }

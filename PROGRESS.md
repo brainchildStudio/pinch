@@ -168,3 +168,22 @@
   - 「다시 그리기」에 고칠 점 메모 없음
   - `e2e/aiflow.ts`·`library.ts`·`puffy.ts`·`scripts/shots.ts` 는 「보조 도구」 경로로 단추 이름만 맞추고 다시 돌리지 않음
 - 다음: 캐릭터 표정 8종(규칙 문서의 다음 단계), 캐릭터 마스크(가장 큰 덩어리만, 바탕 색 허용폭), 소개 페이지 갱신, codex 방식 실측
+
+## 12-11 도형 도구 + 세트 아이콘 62개
+- 도형 도구: `lab/app-ideas/icons-3d/lib/common.py` 를 `scripts/shape_tools.py` 로 복사(출처 주석). `scripts/bpy_round.py` 가 ball·sbox·rbox·cyl·torus·tube·lathe·slab·puff·spline·round_poly·move·fuse·stick·hit·subsurf 를 스크립트 이름 공간에 넣고, 스크립트가 `build()` 를 정의하면 불러 줌. 재질은 `plain`(거칠기 0.55) 고정: felt 는 색에 노드가 걸려 glb 로 색이 안 나감. 카메라·렌더는 그대로 핀치 것(정면 직교 `flat_camera`, 세 시점). common.py 의 `run()`·`stage()` 는 부르지 않음.
+- 프롬프트(`server/shapeGuide.ts`, `server/sheetPrompts.ts`): bpy 회차 규칙을 「도형 도구로 build() 쓰기」로 바꿈. 도구 목록, 좌표(앞 -Y, 위 +Z, 바닥 z=0), 알아 둘 것(날카로운 모서리 금지, slab bevel 한계, 얇은 부품은 묻기), 좋은 예 둘(돼지 저금통·집·선물 상자 가운데 요청과 겹치지 않는 것). 맨 bpy 는 도구로 안 되는 부분에만.
+- 실측(선물 시트 `shmxi8n9jy/s0.png` 그대로, 새 그림 없음, claude 기본 모델, 정면/3/4/옆)
+  - 앞(맨 bpy): 0.883(0.940/0.828/0.882) → 0.862(0.902/0.824/0.861) → 0.892(0.949/0.877/0.850)
+  - 도형 도구(run-mxib1ipd): 0.901(0.945/0.893/0.866) → 0.904(0.932/0.896/0.884) → 0.906(0.929/0.904/0.886)
+  - 1회차부터 0.9 를 넘고 회차마다 떨어지지 않음. 세 회차 스크립트 모두 `bpy.` 줄 0개(도구만 씀). 한 번 실측이라 편차는 모름
+- 세트 아이콘: icons-3d 의 ui 13 · money 9 · game 18 · bom 22 = 62개를 `public/models/icons3d/<세트>/<id>.{glb,png}` 로 복사, 목록은 `public/models/icons3d.json`(`ICONS3D=<폴더> node scripts/import-icons3d.ts`). 합계 17.5MB(ui 3.9 / money 2.9 / game 5.4 / bom 6.5). id 는 `<세트>-<id>` 라 기본 12종(home·gift·piggy 등)과 겹치지 않음. 썸네일은 @256.
+- 뺀 것: bom ramen·boiler(TODO-polish 에서 약하다고 적힌 둘).
+- 자산 목록: 3D 아이콘 탭에 묶음 이름표와 개수(기본, AI 생성, UI 세트, 돈 세트, 게임 세트, 살림 세트, 가져온 파일). 묶음이 둘 이상일 때만 보임.
+- 재질 결: 세트 glb 는 결별 파일이 없어 캐릭터·가져온 파일처럼 화면에서 바꿈(`runtimeLook`). 원본·클레이·글로시·글래스 넷 다 동작. 원본과 클레이는 거의 같아 보임(glb 거칠기가 이미 높음, 바뀐 픽셀 0~0.8%). 글로시 3~5%, 글래스 17~34%.
+- 확인: `pnpm test` 157개(새: shapeGuide 4), `pnpm build`, `BASE=... BPY_RUN=run-mxib1ipd SHEET=... node e2e/icons3d.ts`. 캡처 `docs/shots/1211-icons3d/`.
+- 남은 흠
+  - 도형 도구 선물: 겹침 점수는 올랐지만 3/4·옆에서 몸통과 뚜껑이 눌린 덩어리처럼 보이고 몸통 리본이 짧음. 점수가 실루엣만 봐서 생기는 차이
+  - 그대로 들여온 다듬을 항목(icons-3d `TODO-polish.md`): 펠트 결이 glb 에 없음(색만), game gem·sword·shield 모양, game chest·coin·potion·star 는 원본 시트가 회색 바탕
+  - 세트 아이콘은 원본과 클레이 결이 거의 같음. 글래스에서 바퀴 같은 어두운 부품은 검게 남음
+  - 세트 이름은 한국어만 손으로 붙임(영어 화면에서도 한국어 이름)
+  - 캐릭터 종류도 같은 도구 안내를 받지만 캐릭터로는 다시 돌려 보지 않음

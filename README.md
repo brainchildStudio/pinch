@@ -51,6 +51,8 @@ node e2e/edit.ts             # 되돌리기, 팬, 일괄 zip, 재질 결, 애니
 | `src/app/SheetFlow.tsx` | AI 탭 첫 화면(요청, 시트, 모델링, 확인) |
 | `server/sheetflow.ts` | 시트 그리기, 모델링 회차, 완성. 글은 `sheetPrompts.ts`, PNG 는 `png.ts` |
 | `scripts/bpy_round.py` | 에이전트가 쓴 Blender 파이썬을 돌려 시점 그림과 glb 를 냄 |
+| `scripts/shape_tools.py` | bpy 회차가 쓰는 도형 도구(ball, rbox, puff 등). icons-3d 의 common.py 사본 |
+| `scripts/import-icons3d.ts` | icons-3d 세트 아이콘을 `public/models/icons3d/` 로 들여옴 |
 | `server/` | 브리지(`index.ts`), 에이전트 실행(`agents.ts`), 프롬프트(`prompts.ts`), 생성 아이콘 삭제(`generated.ts`) |
 | `scripts/export-icons.ts` | 하네스 아이콘 12개를 결별 .glb 로 내보냄 (`pnpm icons`) |
 | `scripts/blender_export.py` | 하네스 `clay_build.py` 를 exec 로 불러 .glb 생성. 하네스는 읽기만 함 |

@@ -57,6 +57,16 @@
   align-content: start;
   gap: 2px;
 }
+.k-w3 .k3-agroup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 6px 8px 0;
+  color: var(--tx-56);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+}
 .k-w3 .k3-as {
   position: relative;
   display: flex;

@@ -1,0 +1,560 @@
+[
+  {
+    "id": "ui-home",
+    "name": "집",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/home.glb"
+    },
+    "thumb": "/models/icons3d/ui/home.png"
+  },
+  {
+    "id": "ui-bell",
+    "name": "종",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/bell.glb"
+    },
+    "thumb": "/models/icons3d/ui/bell.png"
+  },
+  {
+    "id": "ui-heart",
+    "name": "하트",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/heart.glb"
+    },
+    "thumb": "/models/icons3d/ui/heart.png"
+  },
+  {
+    "id": "ui-search",
+    "name": "돋보기",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/search.glb"
+    },
+    "thumb": "/models/icons3d/ui/search.png"
+  },
+  {
+    "id": "ui-user",
+    "name": "사람",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/user.glb"
+    },
+    "thumb": "/models/icons3d/ui/user.png"
+  },
+  {
+    "id": "ui-chat",
+    "name": "말풍선",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/chat.glb"
+    },
+    "thumb": "/models/icons3d/ui/chat.png"
+  },
+  {
+    "id": "ui-mail",
+    "name": "편지",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/mail.glb"
+    },
+    "thumb": "/models/icons3d/ui/mail.png"
+  },
+  {
+    "id": "ui-calendar",
+    "name": "달력",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/calendar.glb"
+    },
+    "thumb": "/models/icons3d/ui/calendar.png"
+  },
+  {
+    "id": "ui-lock",
+    "name": "자물쇠",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/lock.glb"
+    },
+    "thumb": "/models/icons3d/ui/lock.png"
+  },
+  {
+    "id": "ui-gear",
+    "name": "톱니",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/gear.glb"
+    },
+    "thumb": "/models/icons3d/ui/gear.png"
+  },
+  {
+    "id": "ui-bag",
+    "name": "쇼핑백",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/bag.glb"
+    },
+    "thumb": "/models/icons3d/ui/bag.png"
+  },
+  {
+    "id": "ui-bookmark",
+    "name": "책갈피",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/bookmark.glb"
+    },
+    "thumb": "/models/icons3d/ui/bookmark.png"
+  },
+  {
+    "id": "ui-trash",
+    "name": "휴지통",
+    "set": "ui",
+    "files": {
+      "clay": "/models/icons3d/ui/trash.glb"
+    },
+    "thumb": "/models/icons3d/ui/trash.png"
+  },
+  {
+    "id": "money-piggy",
+    "name": "돼지 저금통",
+    "set": "money",
+    "files": {
+      "clay": "/models/icons3d/money/piggy.glb"
+    },
+    "thumb": "/models/icons3d/money/piggy.png"
+  },
+  {
+    "id": "money-coins",
+    "name": "동전 더미",
+    "set": "money",
+    "files": {
+      "clay": "/models/icons3d/money/coins.glb"
+    },
+    "thumb": "/models/icons3d/money/coins.png"
+  },
+  {
+    "id": "money-wallet",
+    "name": "지갑",
+    "set": "money",
+    "files": {
+      "clay": "/models/icons3d/money/wallet.glb"
+    },
+    "thumb": "/models/icons3d/money/wallet.png"
+  },
+  {
+    "id": "money-card",
+    "name": "카드",
+    "set": "money",
+    "files": {
+      "clay": "/models/icons3d/money/card.glb"
+    },
+    "thumb": "/models/icons3d/money/card.png"
+  },
+  {
+    "id": "money-receipt",
+    "name": "영수증",
+    "set": "money",
+    "files": {
+      "clay": "/models/icons3d/money/receipt.glb"
+    },
+    "thumb": "/models/icons3d/money/receipt.png"
+  },
+  {
+    "id": "money-moneybag",
+    "name": "돈자루",
+    "set": "money",
+    "files": {
+      "clay": "/models/icons3d/money/moneybag.glb"
+    },
+    "thumb": "/models/icons3d/money/moneybag.png"
+  },
+  {
+    "id": "money-cart",
+    "name": "장바구니 카트",
+    "set": "money",
+    "files": {
+      "clay": "/models/icons3d/money/cart.glb"
+    },
+    "thumb": "/models/icons3d/money/cart.png"
+  },
+  {
+    "id": "money-tag",
+    "name": "가격표",
+    "set": "money",
+    "files": {
+      "clay": "/models/icons3d/money/tag.glb"
+    },
+    "thumb": "/models/icons3d/money/tag.png"
+  },
+  {
+    "id": "money-giftcard",
+    "name": "상품권",
+    "set": "money",
+    "files": {
+      "clay": "/models/icons3d/money/giftcard.glb"
+    },
+    "thumb": "/models/icons3d/money/giftcard.png"
+  },
+  {
+    "id": "game-gift",
+    "name": "선물",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/gift.glb"
+    },
+    "thumb": "/models/icons3d/game/gift.png"
+  },
+  {
+    "id": "game-star",
+    "name": "별",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/star.glb"
+    },
+    "thumb": "/models/icons3d/game/star.png"
+  },
+  {
+    "id": "game-coin",
+    "name": "동전",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/coin.glb"
+    },
+    "thumb": "/models/icons3d/game/coin.png"
+  },
+  {
+    "id": "game-gem",
+    "name": "보석",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/gem.glb"
+    },
+    "thumb": "/models/icons3d/game/gem.png"
+  },
+  {
+    "id": "game-crown",
+    "name": "왕관",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/crown.glb"
+    },
+    "thumb": "/models/icons3d/game/crown.png"
+  },
+  {
+    "id": "game-trophy",
+    "name": "트로피",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/trophy.glb"
+    },
+    "thumb": "/models/icons3d/game/trophy.png"
+  },
+  {
+    "id": "game-chest",
+    "name": "보물 상자",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/chest.glb"
+    },
+    "thumb": "/models/icons3d/game/chest.png"
+  },
+  {
+    "id": "game-key",
+    "name": "열쇠",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/key.glb"
+    },
+    "thumb": "/models/icons3d/game/key.png"
+  },
+  {
+    "id": "game-potion",
+    "name": "물약",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/potion.glb"
+    },
+    "thumb": "/models/icons3d/game/potion.png"
+  },
+  {
+    "id": "game-bomb",
+    "name": "폭탄",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/bomb.glb"
+    },
+    "thumb": "/models/icons3d/game/bomb.png"
+  },
+  {
+    "id": "game-bolt",
+    "name": "번개",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/bolt.glb"
+    },
+    "thumb": "/models/icons3d/game/bolt.png"
+  },
+  {
+    "id": "game-dice",
+    "name": "주사위",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/dice.glb"
+    },
+    "thumb": "/models/icons3d/game/dice.png"
+  },
+  {
+    "id": "game-book",
+    "name": "책",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/book.glb"
+    },
+    "thumb": "/models/icons3d/game/book.png"
+  },
+  {
+    "id": "game-hourglass",
+    "name": "모래시계",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/hourglass.glb"
+    },
+    "thumb": "/models/icons3d/game/hourglass.png"
+  },
+  {
+    "id": "game-mushroom",
+    "name": "버섯",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/mushroom.glb"
+    },
+    "thumb": "/models/icons3d/game/mushroom.png"
+  },
+  {
+    "id": "game-shield",
+    "name": "방패",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/shield.glb"
+    },
+    "thumb": "/models/icons3d/game/shield.png"
+  },
+  {
+    "id": "game-sword",
+    "name": "검",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/sword.glb"
+    },
+    "thumb": "/models/icons3d/game/sword.png"
+  },
+  {
+    "id": "game-wand",
+    "name": "마법봉",
+    "set": "game",
+    "files": {
+      "clay": "/models/icons3d/game/wand.glb"
+    },
+    "thumb": "/models/icons3d/game/wand.png"
+  },
+  {
+    "id": "bom-house",
+    "name": "집",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/house.glb"
+    },
+    "thumb": "/models/icons3d/bom/house.png"
+  },
+  {
+    "id": "bom-apartment",
+    "name": "아파트",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/apartment.glb"
+    },
+    "thumb": "/models/icons3d/bom/apartment.png"
+  },
+  {
+    "id": "bom-box",
+    "name": "이사 상자",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/box.glb"
+    },
+    "thumb": "/models/icons3d/bom/box.png"
+  },
+  {
+    "id": "bom-truck",
+    "name": "이삿짐 트럭",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/truck.glb"
+    },
+    "thumb": "/models/icons3d/bom/truck.png"
+  },
+  {
+    "id": "bom-sofa",
+    "name": "소파",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/sofa.glb"
+    },
+    "thumb": "/models/icons3d/bom/sofa.png"
+  },
+  {
+    "id": "bom-key",
+    "name": "열쇠",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/key.glb"
+    },
+    "thumb": "/models/icons3d/bom/key.png"
+  },
+  {
+    "id": "bom-map",
+    "name": "지도 핀",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/map.glb"
+    },
+    "thumb": "/models/icons3d/bom/map.png"
+  },
+  {
+    "id": "bom-calendar",
+    "name": "달력",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/calendar.glb"
+    },
+    "thumb": "/models/icons3d/bom/calendar.png"
+  },
+  {
+    "id": "bom-bulb",
+    "name": "천장등",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/bulb.glb"
+    },
+    "thumb": "/models/icons3d/bom/bulb.png"
+  },
+  {
+    "id": "bom-doorlock",
+    "name": "도어록",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/doorlock.glb"
+    },
+    "thumb": "/models/icons3d/bom/doorlock.png"
+  },
+  {
+    "id": "bom-faucet",
+    "name": "수도꼭지",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/faucet.glb"
+    },
+    "thumb": "/models/icons3d/bom/faucet.png"
+  },
+  {
+    "id": "bom-sink",
+    "name": "세면대",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/sink.glb"
+    },
+    "thumb": "/models/icons3d/bom/sink.png"
+  },
+  {
+    "id": "bom-toilet",
+    "name": "변기",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/toilet.glb"
+    },
+    "thumb": "/models/icons3d/bom/toilet.png"
+  },
+  {
+    "id": "bom-outlet",
+    "name": "콘센트",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/outlet.glb"
+    },
+    "thumb": "/models/icons3d/bom/outlet.png"
+  },
+  {
+    "id": "bom-mold",
+    "name": "벽 곰팡이",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/mold.glb"
+    },
+    "thumb": "/models/icons3d/bom/mold.png"
+  },
+  {
+    "id": "bom-coffee",
+    "name": "커피",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/coffee.glb"
+    },
+    "thumb": "/models/icons3d/bom/coffee.png"
+  },
+  {
+    "id": "bom-detergent",
+    "name": "세제 통",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/detergent.glb"
+    },
+    "thumb": "/models/icons3d/bom/detergent.png"
+  },
+  {
+    "id": "bom-egg",
+    "name": "달걀 한 판",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/egg.glb"
+    },
+    "thumb": "/models/icons3d/bom/egg.png"
+  },
+  {
+    "id": "bom-milk",
+    "name": "우유",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/milk.glb"
+    },
+    "thumb": "/models/icons3d/bom/milk.png"
+  },
+  {
+    "id": "bom-rice",
+    "name": "쌀자루",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/rice.glb"
+    },
+    "thumb": "/models/icons3d/bom/rice.png"
+  },
+  {
+    "id": "bom-tissue",
+    "name": "두루마리 휴지",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/tissue.glb"
+    },
+    "thumb": "/models/icons3d/bom/tissue.png"
+  },
+  {
+    "id": "bom-water",
+    "name": "생수 묶음",
+    "set": "bom",
+    "files": {
+      "clay": "/models/icons3d/bom/water.glb"
+    },
+    "thumb": "/models/icons3d/bom/water.png"
+  }
+]
