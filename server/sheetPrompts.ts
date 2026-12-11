@@ -1,6 +1,6 @@
 import { STOP_COLOR, STOP_IOU, STOP_PROP, STOP_WIDTH, viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
 import { judgedViews, proportionLine, type PropScore } from "../src/lib/proportion.ts";
-import { regionLine, type ColorScore } from "../src/lib/colorScore.ts";
+import { colorName, regionLine, type ColorScore } from "../src/lib/colorScore.ts";
 import { shapeExamples, shapeToolGuide } from "./shapeGuide.ts";
 
 // 시트 먼저 흐름에 쓰는 글. 규칙은 docs/sheet-rules.md. 순수 함수라 테스트할 수 있다. 결 문장은 하네스 tools/clay/refs/prompts/clay/*.txt 를 따랐다.
@@ -51,6 +51,16 @@ export const dslSheetNote = `
 첨부한 그림 한 장은 이 아이콘의 기준 시트입니다. 같은 물건을 왼쪽부터 정면, 3/4, 옆모습으로 그렸습니다. 정의는 이 그림의 실루엣, 비율, 부품 배치, 색 역할을 최대한 똑같이 따라야 합니다. 그림에 없는 부품은 더하지 않습니다. 정면, 3/4, 옆모습이 모두 그림과 맞아야 합니다.
 `;
 
+/** 도형 정의 방식에 시트 색을 알리는 글. 정의에는 hex 를 쓰지 않고 sheet1, sheet2 ... 역할 이름만 쓴다(hex 는 서버가 sheetColors 로 넣음) */
+export function sheetColorsNote(colors: readonly { hex: string; share: number }[]): string {
+  if (!colors.length) return "";
+  return `
+## 이 시트의 색 (이 시트에서는 색 역할이 아래로 바뀝니다)
+${colors.map((c, i) => `- sheet${i + 1} ${colorName(c.hex)} ${c.hex} (면적 ${Math.round(c.share * 100)}%)`).join("\n")}
+부품의 color 에는 sheet1${colors.length > 1 ? `~sheet${colors.length}` : ""} 만 씁니다. primary, secondary, neutral, white 는 이 시트에서 쓰지 않습니다(앞의 「색 역할」 표와 colorNote 안내는 무시). 그림에서 부품의 색에 가장 가까운 sheet 번호를 고릅니다. 색 값은 이미 맞춰 있으니 hex 는 쓰지 않고, sheetColors 키도 쓰지 않습니다. 같은 sheet 색 안의 명암은 tone(soft, base, deep)으로 나눕니다. colorNote 는 빈 문자열입니다.
+`;
+}
+
 type ScoreIn = { views: readonly number[]; mean: number; color?: ColorScore; prop?: PropScore };
 /** 점수 글: 실루엣 겹침 한 줄, 색 영역 겹침은 시점마다 묶음별 점수와 빠진 곳, 넘친 곳, 비율은 시점마다 어긋난 줄 묶음 */
 export function scoreLine(kind: Kind, s: ScoreIn): string {
@@ -85,7 +95,8 @@ export function measureText(kind: Kind, measures: readonly (Measure | null)[]): 
 }
 
 /** 도형 정의 방식의 다음 회차: 비교판을 보고 정의를 고친다 */
-export function dslFixPrompt(request: string, def: string, round: number, max: number, score: ScoreIn, note: string, measures = ""): string {
+export function dslFixPrompt(request: string, def: string, round: number, max: number, score: ScoreIn, note: string, measures = "", colors: readonly { hex: string; share: number }[] = []): string {
+  const palette = colors.length > 0;
   return `당신은 클레이 3D 아이콘 모델러입니다. 아래 도형 정의로 Blender 에서 모델을 만들었고, 기준 시트와 견준 비교판을 첨부했습니다.
 
 ${boardGuide("icon")}
@@ -100,10 +111,10 @@ ${note ? `\n## 사용자 메모 (꼭 반영)\n${note}\n` : ""}
 ## 지금 정의
 ${def}
 
-(도형 정의는 색 역할 넷(primary 초록, secondary 분홍, neutral 회색, white 흰색)만 씁니다. 「색이 다름」이 나오면 시트 색에 가장 가까운 역할을 다시 고르고, 가까운 역할이 없으면 colorNote 에 한 문장으로 적으세요.)
+${palette ? `${sheetColorsNote(colors)}(색은 위 sheet 역할만 씁니다. 「색이 다름」이 나오면 그 부품의 sheet 번호를 시트 색에 가장 가까운 것으로 다시 고르세요. sheetColors 키는 그대로 두거나 빼도 됩니다.)` : "(도형 정의는 색 역할 넷(primary 초록, secondary 분홍, neutral 회색, white 흰색)만 씁니다. 「색이 다름」이 나오면 시트 색에 가장 가까운 역할을 다시 고르고, 가까운 역할이 없으면 colorNote 에 한 문장으로 적으세요.)"}
 
 ## 답
-고친 정의 전체를 JSON 객체 하나로만 답하세요(설명, 코드펜스 없음). 형식과 규칙은 처음과 같습니다: id, name, motion, colorNote, parts. 색은 역할(primary, secondary, neutral, white)과 tone 만 쓰고 hex 는 쓰지 않습니다. 같은 id 를 씁니다. 잘 맞는 부분은 건드리지 않고, 가장 크게 어긋난 곳부터 부품 크기, 위치, 개수를 고칩니다.
+고친 정의 전체를 JSON 객체 하나로만 답하세요(설명, 코드펜스 없음). 형식과 규칙은 처음과 같습니다: id, name, motion, colorNote, parts. 색은 ${palette ? `sheet 역할(sheet1~sheet${colors.length})` : "역할(primary, secondary, neutral, white)"}과 tone 만 쓰고 hex 는 쓰지 않습니다. 같은 id 를 씁니다. 잘 맞는 부분은 건드리지 않고, 가장 크게 어긋난 곳부터 부품 크기, 위치, 개수를 고칩니다.
 `;
 }
 

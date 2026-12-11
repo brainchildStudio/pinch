@@ -1,6 +1,10 @@
 // 새 아이콘 정의(하네스 tools/clay/dsl.ts 규칙)를 검사한다. 순수 함수. 규칙은 하네스 lint.ts 의 lintDefinition 과 같다.
 export const SHAPES = ["sphere", "capsule", "roundbox", "cylinder", "torus", "glyph", "puffy"] as const;
 export const ROLES = ["primary", "secondary", "neutral", "white"] as const;
+/** 시트에서 뽑은 색을 정의 안에 담아 두는 칸. 부품은 sheet1, sheet2 ... 역할로 부른다(hex 는 이 칸에만 둔다) */
+export const SHEET_COLORS_MAX = 4;
+export const sheetRoles = (def: unknown): string[] =>
+  isObj(def) && Array.isArray(def.sheetColors) ? def.sheetColors.slice(0, SHEET_COLORS_MAX).map((_, i) => `sheet${i + 1}`) : [];
 export const TONES = ["soft", "base", "deep"] as const;
 export const MOTIONS = ["bounce", "wiggle", "breathe", "pop"] as const;
 export const GLYPH_FONTS = ["Pretendard", "Apple SD Gothic Neo"] as const;
@@ -24,7 +28,10 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 export function validateIcon(def: unknown): string[] {
   const out: string[] = [];
   if (!isObj(def)) return ["정의가 객체가 아니에요"];
-  if (HEX.test(JSON.stringify(def))) out.push("정의 안에 hex 색 값이 있어요 (색은 역할만)");
+  const { sheetColors, ...rest } = def;
+  if (sheetColors !== undefined && (!Array.isArray(sheetColors) || sheetColors.length > SHEET_COLORS_MAX || sheetColors.some((h) => typeof h !== "string" || !/^#[0-9a-fA-F]{6}$/.test(h))))
+    out.push(`sheetColors 는 #rrggbb 색 ${SHEET_COLORS_MAX}개까지여야 해요`);
+  if (HEX.test(JSON.stringify(rest))) out.push("정의 안에 hex 색 값이 있어요 (색은 역할만)");
   if (typeof def.id !== "string" || !ID.test(def.id)) out.push("id 는 영소문자로 시작하는 영소문자, 숫자, 하이픈 2~31자여야 해요");
   if (typeof def.name !== "string" || !def.name.trim()) out.push("name 이 비었어요");
   if (!MOTIONS.includes(def.motion as never)) out.push(`motion 은 ${MOTIONS.join(", ")} 중 하나여야 해요`);
@@ -37,7 +44,7 @@ export function validateIcon(def: unknown): string[] {
       return;
     }
     const p = raw;
-    if (!ROLES.includes(p.color as never)) out.push(`${at} 의 color 가 역할이 아니에요: ${String(p.color)}`);
+    if (!ROLES.includes(p.color as never) && !sheetRoles(def).includes(p.color as string)) out.push(`${at} 의 color 가 역할이 아니에요: ${String(p.color)}`);
     if (p.material !== undefined && p.material !== "accent") out.push(`${at} 의 material 은 accent 만 쓸 수 있어요`);
     if (p.tone !== undefined && !TONES.includes(p.tone as never)) out.push(`${at} 의 tone 이 soft, base, deep 이 아니에요`);
     if (!SHAPES.includes(p.shape as never)) {

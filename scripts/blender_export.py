@@ -23,6 +23,25 @@ exec(compile(open(os.path.join(harness, "tools/clay/blender/clay_build.py")).rea
 
 all_tokens = json.load(open(os.path.join(harness, "tools/clay/clay-tokens.json")))["presets"]["personal"]
 icon = json.load(open(opt["icon"][0]))
+
+
+def with_sheet_colors(tokens):
+    """시트에서 뽑은 색(정의의 sheetColors)을 역할 sheet1, sheet2 ... 로 팔레트에 더한다. 역할색만 쓰는 정의는 그대로.
+    base 는 렌더 보정을 거꾸로 건 시트 색(렌더하면 시트 색에 가깝게 나옴), soft 는 base 에서 흰색 쪽으로 절반, deep 은 0.78 배"""
+    cols = icon.get("sheetColors") or []
+    if not cols:
+        return tokens
+    # 보정: 하네스 조명에서 재질 값 x(0~255) 가 렌더에서 42.38 + 0.5262 x + 0.000925 x^2 로 나온다(12-11 구 열 개, 최대 오차 5). 시트 색이 나오는 x 를 구한다
+    def pre(v):
+        y = max(42.4, min(236.7, v))
+        return (-0.5262 + math.sqrt(0.5262 ** 2 + 4 * 0.000925 * (y - 42.38))) / (2 * 0.000925)
+    pal = dict(tokens["palette"])
+    for i, h in enumerate(cols):
+        rgb = [int(h[1 + 2 * k:3 + 2 * k], 16) for k in range(3)]
+        base = [min(255, round(pre(v))) for v in rgb]
+        hx = lambda c: "#" + "".join(f"{int(v):02x}" for v in c)
+        pal[f"sheet{i + 1}"] = {"soft": hx([v + (255 - v) * 0.5 for v in base]), "base": hx(base), "deep": hx([v * 0.78 for v in base])}
+    return {**tokens, "palette": pal}
 out = opt["out"][0]
 name = opt["name"][0]
 os.makedirs(out, exist_ok=True)
@@ -75,7 +94,7 @@ def export_glb(pivot, path):
 
 
 if "views" in opt:
-    tokens = all_tokens["clay"]
+    tokens = with_sheet_colors(all_tokens["clay"])
     pivot, height = g["build_icon"](icon, tokens)
     g["build_stage"](tokens, height)
     if "flat" in opt:
@@ -107,7 +126,7 @@ if "views" in opt:
 
 maxkb = int(opt.get("maxkb", ["600"])[0])
 for finish in opt.get("finishes", ["clay"]):
-    tokens = all_tokens[finish]
+    tokens = with_sheet_colors(all_tokens[finish])
     pivot, height = g["build_icon"](icon, tokens)
     suffix = "" if finish == "clay" else "-" + finish
     path = os.path.join(out, f"{name}{suffix}.glb")

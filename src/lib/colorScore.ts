@@ -126,6 +126,15 @@ export function clusterColors(g: ColorGrid): { clusters: Cluster[]; label: Int8A
   return { clusters: order.map((k) => ({ hex: hexOf([kept[k].r / kept[k].n, kept[k].g / kept[k].n, kept[k].b / kept[k].n]), share: count[k] / total })), label }
 }
 
+/** 시트 칸들에서 뽑은 주요색(도형 정의 방식에 넘김). 시점마다 묶고, 앞 시점부터 면적 큰 순서로 더하되 이미 있는 색과 가까우면 건너뜀. 최대 max 개 */
+export function sheetPalette(panels: readonly Img[], sheetOpt: MaskOpt = {}, max = 4): Cluster[] {
+  const out: Cluster[] = []
+  for (const p of panels)
+    for (const c of clusterColors(normalizeColors(p, rawMaskOf(p, sheetOpt))).clusters)
+      if (out.length < max && !out.some((o) => hexDist(o.hex, c.hex) < MERGE_DIST)) out.push(c)
+  return out
+}
+
 /** 한 색 영역의 결과. miss 는 시트에는 있는데 모델에 없는 넓이, over 는 모델에만 있는 넓이(둘 다 시트 영역 넓이 대비). At 은 그게 몰린 자리 */
 export type Region = { hex: string; name: string; share: number; iou: number; modelHex: string | null; delta?: number; match?: number; miss: number; over: number; missAt: string; overAt: string }
 export type ColorView = { iou: number; regions: Region[] }

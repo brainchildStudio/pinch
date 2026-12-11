@@ -4,12 +4,12 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { join } from "node:path";
 import { askAgent, run, type AgentId } from "./agents.ts";
 import { decodePng, encodePng, isPng } from "./png.ts";
-import { bpyFixPrompt, bpyPrompt, charSheetPrompt, dslFixPrompt, dslSheetNote, measureText, pickStyleRefs, sheetPrompt } from "./sheetPrompts.ts";
+import { bpyFixPrompt, bpyPrompt, charSheetPrompt, dslFixPrompt, dslSheetNote, measureText, pickStyleRefs, sheetColorsNote, sheetPrompt } from "./sheetPrompts.ts";
 import { iconPrompt } from "./prompts.ts";
 import { extractJson } from "../src/lib/actions.ts";
 import { validateIcon } from "../src/lib/dsl.ts";
 import { VIEWS, bestRound, checkBpyScript, composeBoard, extractPython, maskOf, maskOptOf, measureMask, scoreViews, shouldStop, splitPanels, stopScore, totalScore, viewsOf, type Kind, type Method, type ModelRequest, type Score, type SheetRequest } from "../src/lib/sheet.ts";
-import { colorCell, colorScore, colorView, solidMask, type ColorScore } from "../src/lib/colorScore.ts";
+import { colorCell, colorScore, colorView, sheetPalette, solidMask, type ColorScore } from "../src/lib/colorScore.ts";
 import { PROP_ROWS, proportionCell, proportionOf, proportionScore, type PropScore } from "../src/lib/proportion.ts";
 
 export type Ctx = { blender: string; harness: string; root: string; genDir: string };
@@ -144,9 +144,13 @@ const tail = (s: string) => s.trim().slice(-500);
 /** 도형 정의 한 회차: 에이전트가 정의를 쓰고 Blender 가 세 시점을 찍는다 */
 async function dslRound(c: Ctx, r: Run, dir: string, n: number, note: string, model: string, taken: string[], setStage: Step, noteOut: string[]): Promise<void> {
   const prev = n > 0 ? r.rounds[n - 1] : null;
+  const palette = sheetColors(c, r);
   const judge = (raw: string): { def?: Record<string, unknown>; problems: string[] } => {
     try {
       const def = extractJson(raw) as Record<string, unknown>;
+      // 시트 색은 서버가 넣는다(에이전트는 sheet1, sheet2 역할 이름만 쓴다)
+      if (palette.length) def.sheetColors = palette.map((q) => q.hex);
+      else delete def.sheetColors;
       return { def, problems: validateIcon(def) };
     } catch (e) {
       return { problems: [`JSON 을 읽지 못했어요: ${e instanceof Error ? e.message : String(e)}`] };
@@ -154,7 +158,7 @@ async function dslRound(c: Ctx, r: Run, dir: string, n: number, note: string, mo
   };
   const images = [prev ? join(dir, `r${n - 1}-board.png`) : sheetFile(c, r.sheet)];
   const m = measures(c, r);
-  const base = prev ? dslFixPrompt(r.prompt, readFileSync(join(dir, `r${n - 1}.json`), "utf8"), n + 1, 3, scoreIn(prev), note, m) : iconPrompt(r.prompt, taken, { style: "clay" }) + dslSheetNote + `\n${m}` + (note ? `\n## 사용자 메모\n${note}\n` : "");
+  const base = prev ? dslFixPrompt(r.prompt, readFileSync(join(dir, `r${n - 1}.json`), "utf8"), n + 1, 3, scoreIn(prev), note, m, palette) : iconPrompt(r.prompt, taken, { style: "clay" }) + dslSheetNote + sheetColorsNote(palette) + `\n${m}` + (note ? `\n## 사용자 메모\n${note}\n` : "");
   setStage(`${r.agent} 가 시트를 보고 정의를 ${prev ? "고치는" : "쓰는"} 중 (${n + 1}회차)`);
   let raw = await askAgent(r.agent, base, 300_000, images, model);
   let v = judge(raw);
@@ -213,6 +217,12 @@ async function bpyRound(c: Ctx, r: Run, dir: string, n: number, note: string, mo
 }
 
 const scoreIn = (r: RunRound) => ({ views: r.scores, mean: r.mean, color: r.color, prop: r.prop });
+
+/** 시트 주요색(도형 정의 방식에 넘김) */
+function sheetColors(c: Ctx, r: Run) {
+  const kind = r.kind ?? "icon";
+  return sheetPalette(splitPanels(decodePng(readFileSync(sheetFile(c, r.sheet))), viewsOf(kind).length, maskOptOf(kind)), maskOptOf(kind));
+}
 
 /** 시트 칸마다 픽셀 실측을 글로(프롬프트에 붙임) */
 function measures(c: Ctx, r: Run): string {
