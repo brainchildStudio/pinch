@@ -1,7 +1,7 @@
 // bpy 직접 방식 프롬프트에 넣는 도형 도구 안내와 예시. 도구는 scripts/shape_tools.py(출처 icons-3d/lib/common.py), 예시도 그 폴더의 아이콘 스크립트에서 build() 만 옮겼다.
 
 /** bpy_round.py 가 스크립트에 넘겨 주는 도형 도구 이름. shape_tools.py 에 같은 이름의 함수가 있어야 한다(테스트가 확인) */
-export const SHAPE_TOOLS = ["ball", "sbox", "rbox", "cyl", "torus", "tube", "lathe", "slab", "puff", "spline", "round_poly", "move", "fuse", "stick", "hit", "subsurf"] as const;
+export const SHAPE_TOOLS = ["ball", "sbox", "rbox", "cyl", "torus", "tube", "lathe", "slab", "puff", "ribbon_band", "box_band", "drape", "ribbon_loop", "bow", "lidded_box", "spline", "round_poly", "move", "fuse", "stick", "hit", "subsurf"] as const;
 
 export const shapeToolGuide = `## 도형 도구 (이미 들어 있습니다. import 없이 바로 부릅니다)
 모델은 \`def build():\` 함수 하나로 씁니다. 그 안에서 아래 도구로 부품을 만들기만 하면 됩니다(바깥에서 build() 를 부르고, 합치기와 크기 맞추기도 바깥에서 합니다). bpy.ops.mesh.primitive_*_add 같은 맨 bpy 는 도구로 안 되는 모양에만 씁니다.
@@ -16,6 +16,16 @@ export const shapeToolGuide = `## 도형 도구 (이미 들어 있습니다. imp
 - lathe(profile, m, loc=(0, 0, 0)): (반지름, 높이) 옆선을 z 축으로 돌린 회전체.
 - slab(outline, depth, m, bevel=0.05, loc=(0, 0, 0)): (x, z) 윤곽을 앞뒤(y)로 depth 만큼 두껍게 만든 판. 가장자리가 둥글게 말립니다. 톱니, 별, 하트, 집처럼 평면 윤곽이 중요한 모양에 씁니다.
 - puff(outline, depth, m, p=2.4, loc=(0, 0, 0)): (x, z) 윤곽을 쿠션처럼 부풀린 덩어리. 오목한 윤곽(별)도 됩니다. p 가 클수록 면이 평평합니다.
+
+리본, 띠, 매듭, 뚜껑 상자 (납작한 띠는 tube 나 torus 가 아니라 이 도구로 만듭니다)
+- ribbon_band(path, width, thick, m, side=(1, 0, 0), twist=0.0, crown=0.0, notch=0.0, closed=False): 3D 점들을 따라가는 납작한 띠(단면은 모서리 둥근 직사각형). side 는 띠 폭이 놓이는 방향(길과 나란하면 안 됩니다). width 와 twist(도)는 숫자, 점마다의 목록, 0~1 위치의 함수. notch 는 마지막 끝을 제비꼬리(V)로 파는 깊이.
+- box_band(loc, half, r, width, thick, m, around="x"): rbox(loc, half, r) 표면을 한 바퀴 감는 닫힌 띠. 감을 상자에 준 loc, half, r 을 그대로 넣습니다. "x" 는 정면에서 세로 줄로 보이는 띠, "y" 는 옆에서 세로 줄로 보이는 띠, "z" 는 허리를 도는 가로 띠.
+- drape(loc, direction, reach, drop, width, thick, m, flare=None, slant=0.0, notch=0.0): 윗면에 놓였다가 모서리를 넘어 아래로 늘어지는 리본 자락. loc 은 윗면 위 시작점, direction 은 뻗는 수평 방향 (x, y), reach 는 모서리까지 거리, drop 은 모서리 아래로 늘어지는 길이, flare 는 끝이 옆면에서 벌어지는 거리.
+- ribbon_loop(loc, length, height, width, thick, m, side=1, lift=26, yaw=8): 납작한 띠를 접은 나비 고리 한 짝(정면에서 구멍과 안쪽 면이 보이는 물방울 모양). loc 은 매듭 자리, side 는 1 오른쪽 / -1 왼쪽, length 는 매듭에서 고리 끝까지, height 는 고리 바깥 높이, width 는 띠 폭(앞뒤 깊이).
+- bow(loc, span, m, height=None, width=None, thick=None, knot=None, lift=26, tilt=0, tails=True, tail_reach=None, tail_drop=None, tail_spread=28): 나비 리본 한 벌(고리 둘 + 매듭 + 끝이 제비꼬리인 꼬리 둘). loc 은 리본이 앉는 윗면 위의 점, span 은 왼쪽 고리 끝에서 오른쪽 고리 끝까지. height 는 고리 바깥 높이(기본 span 의 0.4), width 는 리본의 앞뒤 깊이(0.32), knot 은 매듭 반폭 (x, y, z). tails="both" 면 앞뒤로 꼬리 넷(옆에서 양쪽으로 늘어진 자락이 보입니다), False 면 없음. tail_reach 는 매듭에서 윗면 앞 모서리까지 거리, tail_drop 은 모서리 아래로 늘어지는 길이. 부품 목록을 돌려줍니다.
+- lidded_box(loc, half, m, lid=0.3, lip=None, r=None, seam=None, ribbon=None, ribbon_w=None, ribbon_t=None): 뚜껑 있는 상자. 몸통 + 몸통보다 lip 만큼 튀어나온 뚜껑 판 + seam 색을 주면 뚜껑 아래 이음 띠 + ribbon 색을 주면 몸통과 뚜껑을 감는 십자 띠. loc 과 half 는 rbox 처럼 전체의 가운데와 반폭, lid 는 전체 높이에서 뚜껑이 차지하는 비율. dict 를 돌려줍니다: top(뚜껑 윗면 z), lid_z(뚜껑 아랫면 z), lid_half(뚜껑 반폭), lid_loc, body, lid, seam, bands, parts.
+  예: b = lidded_box((0, 0, 0.5), (0.5, 0.45, 0.5), "#5cc47c", lid=0.3, seam="#1f9a4a", ribbon="#ec86c4") 다음 bow((0, 0, b["top"]), 0.85, "#ec86c4", tails="both", tail_reach=b["lid_half"][1])
+
 - spline(pts, n=64): 점들을 부드러운 곡선으로 이은 점 목록(2D, 3D, 반지름 포함 4D). round_poly(pts, r): 2D 다각형의 모서리를 반지름 r(숫자 하나 또는 모서리별 목록)로 둥글린 윤곽.
 - 도형마다 rot=(x, y, z) 로 각도(도)를 줄 수 있고, name="..." 으로 이름을 붙입니다. 만든 부품(Blender 오브젝트)을 돌려줍니다.
 
@@ -33,10 +43,12 @@ export const shapeToolGuide = `## 도형 도구 (이미 들어 있습니다. imp
 - 날카로운 모서리를 두지 않습니다. 모든 도형에 bevel 이나 둥근 값(r, n)을 줍니다.
 - slab 의 bevel 폭은 윤곽에서 가장 좁은 곳의 절반보다 작아야 합니다. 넘으면 면이 꼬입니다.
 - slab 윤곽은 뾰족한 점 없이 round_poly 나 spline 으로 둥글린 뒤 넘깁니다.
-- 얇은 부품은 큰 부품에 조금 묻히게 둡니다. 떠 있으면 틈이 보입니다.`;
+- 얇은 부품은 큰 부품에 조금 묻히게 둡니다. 떠 있으면 틈이 보입니다.
+- 리본, 끈, 띠, 매듭, 깃발 자락처럼 납작한 천은 tube, torus, ball 로 만들지 않습니다(굵은 관, 반지, 덩어리로 보입니다). 표면을 감는 띠는 box_band, 나비 매듭은 bow, 늘어진 자락은 drape, 그 밖의 띠는 ribbon_band 를 씁니다. 그림에서 고리의 폭과 높이, 꼬리가 늘어진 길이, 옆모습에서 보이는 자락을 재서 span, height, width, tail_drop 에 넣습니다.
+- 뚜껑 있는 상자는 눌린 덩어리 둘로 만들지 않습니다. lidded_box 로 만들고 모서리 반지름 r 은 작게(반폭의 0.15~0.25) 잡아, 뚜껑이 몸통보다 살짝 튀어나온 또렷한 판으로 보이게 합니다.`;
 
-/** 예시: [이름, 요청과 겹치는지 보는 정규식, build() 코드]. 색 이름은 원본 팔레트 값을 hex 로 풀어 적었다 */
-const EXAMPLES: [string, RegExp, string][] = [
+/** 예시: [이름, 요청과 겹치는지 보는 정규식, build() 코드, 이 말이 요청에 있으면 앞에 놓는 정규식]. 색 이름은 원본 팔레트 값을 hex 로 풀어 적었다 */
+const EXAMPLES: [string, RegExp, string, RegExp?][] = [
   [
     "돼지 저금통 (공, 초타원체, 회전체 귀, 원기둥 다리, 고리와 원판으로 만든 동전)",
     /돼지|저금|pig/i,
@@ -76,23 +88,32 @@ const EXAMPLES: [string, RegExp, string][] = [
     cyl((0.25, -0.36, 0.4), 0.13, 0.12, "#F5A200", bevel=0.055, rot=(90, 0, 0), name="window")`,
   ],
   [
-    "선물 상자 (둥근 상자 몸통과 뚜껑, 십자 리본 띠, 타원체 리본 고리와 매듭)",
+    "선물 상자 (뚜껑 상자와 십자 띠, 납작한 띠를 접은 나비 리본과 앞뒤로 늘어진 꼬리)",
     /선물|상자|gift|present|box/i,
     `def build():
-    rbox((0, 0, 0.27), (0.36, 0.36, 0.27), 0.07, "#F1DCBC", name="box")
-    rbox((0, 0, 0.61), (0.405, 0.405, 0.115), 0.07, "#F1DCBC", name="lid")
-    for hx, hy in ((0.095, 1.0), (1.0, 0.095)):
-        rbox((0, 0, 0.275), (0.375 if hx == 1.0 else hx, 0.375 if hy == 1.0 else hy, 0.27), 0.05, "#EE6F62", name="band")
-        rbox((0, 0, 0.615), (0.42 if hx == 1.0 else hx, 0.42 if hy == 1.0 else hy, 0.125), 0.05, "#EE6F62", name="band_lid")
+    b = lidded_box((0, 0, 0.36), (0.36, 0.36, 0.36), "#F1DCBC", lid=0.3, seam="#D9BE93", ribbon="#EE6F62")
+    bow((0, 0, b["top"]), 0.62, "#EE6F62", tails="both", tail_reach=b["lid_half"][1], tail_drop=0.15, tilt=8)`,
+  ],
+  [
+    "리본 단 화환 (세운 고리, 아래에 납작한 띠 나비 리본, 따로 늘어뜨린 꼬리 둘은 끝이 제비꼬리인 띠)",
+    /화환|리스|wreath/i,
+    `def build():
+    torus((0, 0, 0.56), 0.4, 0.13, "#86DDB4", rot=(90, 0, 0), name="ring")
+    for k in range(3):
+        a = math.radians(30 + 60 * k)
+        ball((0.4 * math.cos(a), -0.12, 0.56 + 0.4 * math.sin(a)), 0.05, "#E5483A", name="berry")
+    # 리본은 고리 아래 앞면에 얹는다. 꼬리는 얹을 윗면이 없어 bow 의 꼬리를 끄고 ribbon_band 로 따로 늘어뜨린다
+    bow((0, -0.14, 0.1), 0.5, "#EE6F62", tails=False)
     for s in (-1, 1):
-        ball((s * 0.215, 0, 0.86), (0.20, 0.115, 0.125), "#EE6F62", rot=(0, s * 24, 0), name="loop")
-        ball((s * 0.235, -0.085, 0.865), (0.10, 0.05, 0.055), "#D95A50", rot=(0, s * 24, 0), name="loop_in")
-    ball((0, 0, 0.80), (0.105, 0.115, 0.10), "#EE6F62", name="knot")`,
+        path = spline([(s * 0.03, -0.17, 0.15), (s * 0.1, -0.19, 0.08), (s * 0.19, -0.18, 0.0)], 24)
+        ribbon_band(path, [0.07, 0.11, 0.12], 0.035, "#EE6F62", side=(1, 0, 0.4 * s), notch=0.05, name="tail")`,
+    /리본|띠|끈|매듭|bow|ribbon|band|knot/i,
   ],
 ];
 
-/** 요청한 물건과 같은 예시는 뺀다(그대로 베끼지 않게). docs/sheet-rules.md 1절과 같은 이유 */
+/** 요청한 물건과 같은 예시는 뺀다(그대로 베끼지 않게). docs/sheet-rules.md 1절과 같은 이유. 요청에 리본, 띠 같은 말이 있으면 그 부품을 쓴 예시를 앞에 놓는다 */
 export function shapeExamples(request: string, n = 2): string {
-  const picked = EXAMPLES.filter(([, re]) => !re.test(request)).slice(0, n);
+  const rest = EXAMPLES.filter(([, re]) => !re.test(request));
+  const picked = [...rest.filter(([, , , when]) => when?.test(request)), ...rest.filter(([, , , when]) => !when?.test(request))].slice(0, n);
   return `## 좋은 예 (도구 쓰는 법만 참고합니다. 모양과 색은 기준 시트를 따릅니다)\n${picked.map(([title, , code]) => `### ${title}\n\`\`\`python\n${code}\n\`\`\``).join("\n\n")}`;
 }

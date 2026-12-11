@@ -54,7 +54,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import shape_tools
 
 shape_tools._S.update(preset="plain", parts=[], mats={})  # 색 이름이나 hex 를 주면 mat() 과 같은 민무늬 재질(거칠기 0.55)
-TOOLS = ("ball", "sbox", "rbox", "cyl", "torus", "tube", "lathe", "slab", "puff", "spline", "round_poly", "move", "fuse", "stick", "hit", "subsurf", "plain", "PALETTE")
+TOOLS = ("ball", "sbox", "rbox", "cyl", "torus", "tube", "lathe", "slab", "puff", "ribbon_band", "box_band", "drape", "ribbon_loop", "bow", "lidded_box", "spline", "round_poly", "move", "fuse", "stick", "hit", "subsurf", "plain", "PALETTE")
 
 src = open(opt["script"]).read()
 ns = {"bpy": bpy, "bmesh": bmesh, "math": math, "Vector": Vector, "mat": mat, "smooth": smooth, "__name__": "agent_model", **{k: getattr(shape_tools, k) for k in TOOLS}}

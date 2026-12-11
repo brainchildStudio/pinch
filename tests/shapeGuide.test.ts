@@ -22,8 +22,16 @@ describe("도형 도구 안내", () => {
     expect(shapeExamples("분홍 리본이 달린 초록 선물 상자")).toContain("돼지 저금통");
     expect(shapeExamples("돼지 저금통")).toContain("선물 상자 (");
   });
+  test("리본, 띠가 든 요청에는 리본 부품 예시를 앞에 놓음", () => {
+    const g = shapeExamples("분홍 리본이 달린 초록 선물 상자");
+    expect(g.indexOf("리본 단 화환")).toBeGreaterThan(-1);
+    expect(g.indexOf("리본 단 화환")).toBeLessThan(g.indexOf("돼지 저금통"));
+    expect(shapeExamples("종")).not.toContain("리본 단 화환");
+    expect(shapeExamples("리본 단 화환")).not.toContain("리본 단 화환 (");
+    expect(shapeToolGuide).toContain("tube, torus, ball 로 만들지 않습니다");
+  });
   test("예시 코드는 스크립트 검사를 통과하고 build() 를 정의함", () => {
-    for (const req of ["선물", "돼지", "집"]) {
+    for (const req of ["선물", "돼지", "집", "리본 화환"]) {
       for (const m of shapeExamples(req).matchAll(/```python\n([\s\S]*?)```/g)) {
         expect(checkBpyScript(m[1])).toEqual([]);
         expect(m[1]).toMatch(/^def build\(\):/);

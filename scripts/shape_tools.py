@@ -365,6 +365,156 @@ def slab(outline, depth, m, bevel=0.05, loc=(0, 0, 0), rot=(0, 0, 0), n=360, pro
             if f.normal.y * sgn < 0: f.normal_flip()
     return _new(bm, name, m, loc, rot, recalc=False)
 
+# ---------------------------------------------------------------- 리본·띠 (12-11 핀치에서 더함. 손작업 선물 gift.py 의 sweep_band·rrect_path·build_bow 를 일반화)
+def _band_profile(w, h, crown, sides=8, edge=5):
+    """납작한 띠 단면: 반폭 w, 반두께 h, 양옆은 반원. crown 은 폭 가운데에서 더 부푸는 반두께"""
+    h = max(min(h, w), 1e-5); f = w - h; out = []
+    for j in range(sides + 1): out.append((-f + 2 * f * j / sides, h))
+    for j in range(1, edge):
+        al = math.pi / 2 - math.pi * j / edge; out.append((f + h * math.cos(al), h * math.sin(al)))
+    for j in range(sides + 1): out.append((f - 2 * f * j / sides, -h))
+    for j in range(1, edge):
+        al = -math.pi / 2 - math.pi * j / edge; out.append((-f + h * math.cos(al), h * math.sin(al)))
+    return [(u, v * (1 + crown / h * (1 - (u / w) ** 2))) for u, v in out]
+
+def _along(v):
+    """숫자 · 점마다의 목록 · s(0..1) 의 함수 -> s 의 함수"""
+    if callable(v): return v
+    if isinstance(v, (list, tuple)):
+        L = [float(x) for x in v]
+        return lambda s: float(np.interp(s, np.linspace(0, 1, len(L)), L))
+    return lambda s: v
+
+def ribbon_band(path, width, thick, m, side=(1, 0, 0), closed=False, twist=0.0, crown=0.0, notch=0.0, name="band"):
+    """3D 점들을 따라가는 납작한 띠(단면은 모서리 둥근 직사각형). 리본, 끈, 손잡이, 늘어진 자락.
+    side = 띠 폭이 놓이는 방향(길과 나란하면 안 된다). width·twist(도)는 숫자, 점마다의 목록, 0..1 위치의 함수.
+    crown = 폭 가운데가 더 부푸는 양. notch = 마지막 끝을 제비꼬리(V)로 파는 깊이. closed=True 면 닫힌 고리.
+    점이 적으면 spline() 으로 먼저 늘린다"""
+    pts = [Vector(p[:3]) for p in path]; n = len(pts)
+    wf, tf = _along(width), _along(twist); side = Vector(side).normalized(); h = thick / 2
+    arc = [0.0]
+    for a, b in zip(pts, pts[1:]): arc.append(arc[-1] + (b - a).length)
+    total = arc[-1] or 1.0
+    frames = []; B = None
+    for i, p in enumerate(pts):
+        s = i / (n if closed else n - 1)
+        a, b = (pts[(i - 1) % n], pts[(i + 1) % n]) if closed else (pts[max(i - 1, 0)], pts[min(i + 1, n - 1)])
+        T = (b - a).normalized()
+        Bn = side - T * side.dot(T)
+        B = Bn.normalized() if Bn.length > 1e-4 else (B if B is not None else T.orthogonal().normalized())
+        Bt = Matrix.Rotation(math.radians(tf(s)), 3, T) @ B
+        f = 0.0 if (closed or notch <= 0) else max(0.0, min(1.0, 1 - (total - arc[i]) / (1.5 * notch)))
+        frames.append((p, T, Bt, T.cross(Bt).normalized(), max(wf(s) / 2, 1e-4), f))
+    bm = bmesh.new(); rings = []
+    def ring(p, T, Bv, N, w, hh, f):
+        return [bm.verts.new(p + Bv * u + N * v - T * (notch * f * (1 - abs(u) / w))) for u, v in _band_profile(w, hh, crown * hh / h)]
+    def cap(fr, sgn, ks):
+        p, T, Bv, N, w, f = fr
+        for k in ks:        # 끝을 두께 방향으로 둥글게 만다
+            al = math.pi / 2 * k / 3.4
+            rings.append(ring(p + T * (sgn * min(h, w) * math.sin(al)), T, Bv, N, w - min(h, w) * (1 - math.cos(al)), h * math.cos(al), f))
+    if not closed: cap(frames[0], -1, (3, 2, 1))
+    for p, T, Bv, N, w, f in frames: rings.append(ring(p, T, Bv, N, w, h, f))
+    if not closed: cap(frames[-1], 1, (1, 2, 3))
+    k = len(rings[0])
+    for r0, r1 in list(zip(rings, rings[1:])) + ([(rings[-1], rings[0])] if closed else []):
+        for j in range(k): bm.faces.new((r0[j], r0[(j + 1) % k], r1[(j + 1) % k], r1[j]))
+    if not closed:        # 끝 막기: 윗줄과 아랫줄을 짝지어 잇는다(통짜 면 하나로 막으면 제비꼬리 홈이 메워진다)
+        sd, ed = 8, 5
+        for rg in (rings[0], rings[-1]):
+            bot = lambda j: rg[sd + ed + sd - j]
+            for j in range(sd): bm.faces.new((rg[j], rg[j + 1], bot(j + 1), bot(j)))
+            bm.faces.new(rg[sd:sd + ed + 1]); bm.faces.new(rg[2 * sd + ed:] + rg[:1])
+    return _new(bm, name, m)
+
+def box_band(loc, half, r, width, thick, m, around="x", at=0.0, sink=0.25, name="band"):
+    """rbox(loc, half, r) 와 같은 상자의 표면을 한 바퀴 감는 닫힌 띠. loc·half·r 은 감을 상자에 준 값을 그대로 넣는다.
+    around="x": 정면에서 세로 줄로 보이는 띠(앞 -> 위 -> 뒤 -> 바닥), "y": 옆에서 세로 줄로 보이는 띠(왼쪽 -> 위 -> 오른쪽 -> 바닥),
+    "z": 허리를 도는 가로 띠. at = 띠를 폭 방향으로 옮기는 거리. sink = 띠 두께 가운데 표면에 묻는 비율"""
+    hx, hy, hz = _v3(half); x, y, z = loc; off = thick * (0.5 - sink)
+    a, b = {"x": (hy, hz), "y": (hx, hz), "z": (hx, hy)}[around]
+    rr = min(r, hx, hy, hz) + off
+    P = _resample(round_poly([(-a - off, -b - off), (a + off, -b - off), (a + off, b + off), (-a - off, b + off)], rr, seg=10), 160)
+    to3 = {"x": lambda u, v: (x + at, y + u, z + v), "y": lambda u, v: (x + u, y + at, z + v), "z": lambda u, v: (x + u, y + v, z + at)}[around]
+    side = {"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}[around]
+    return ribbon_band([to3(u, v) for u, v in P], width, thick, m, side=side, closed=True, name=name)
+
+def drape(loc, direction, reach, drop, width, thick, m, flare=None, slant=0.0, taper=0.6, notch=0.0, sink=0.3, name="drape"):
+    """평평한 윗면에 놓였다가 모서리를 넘어 아래로 늘어지는 리본 자락. loc = 윗면 위 시작점, direction = 뻗는 수평 방향 (x, y),
+    reach = 시작점에서 모서리까지 거리, drop = 모서리 아래로 늘어지는 길이, flare = 끝이 옆면에서 바깥으로 벌어지는 거리(0 이면 옆면에 붙는다).
+    slant = 가면서 옆으로 기우는 각도(도, direction 을 바라보고 왼쪽이 +). taper = 시작 폭 비율(끝이 1), notch = 끝을 V 로 파는 깊이"""
+    d = Vector((direction[0], direction[1], 0)).normalized(); left = Vector((-d.y, d.x, 0)); up = Vector((0, 0, 1))
+    F = drop * 0.15 if flare is None else flare
+    g = thick * (0.5 - sink); rr = min(max(thick, drop * 0.12), reach * 0.5, drop * 0.5); c = (rr + g) * math.sqrt(0.5)
+    q = spline([(0, g), ((reach - rr) * 0.5, g), (reach - rr, g), (reach - rr + c, c - rr), (reach + g, -rr),
+                (reach + g + F * 0.6, -rr - (drop - rr) * 0.5), (reach + g + F, -drop)], 40)
+    run = 0.0; tn = math.tan(math.radians(slant)); pts = []
+    for i, (u, v) in enumerate(q):
+        if i: run += math.hypot(u - q[i - 1][0], v - q[i - 1][1])
+        pts.append(Vector(loc) + d * u + up * v + left * (tn * run))
+    return ribbon_band(pts, lambda s: width * (taper + (1 - taper) * s ** 0.7), thick, m, side=left, notch=notch, name=name)
+
+def ribbon_loop(loc, length, height, width, thick, m, side=1, lift=26.0, yaw=8.0, pinch=0.55, twist=10.0, crown=None, name="loop"):
+    """납작한 띠를 접은 나비 고리 한 짝(물방울 모양, 정면에서 구멍과 안쪽 면이 보인다). loc = 매듭 자리(고리가 나가고 돌아오는 점),
+    side = 1 오른쪽(+x) · -1 왼쪽, length = 매듭에서 고리 바깥 끝까지, height = 고리 바깥 높이(구멍 + 띠 두께 둘), width = 띠 폭(앞뒤 깊이).
+    lift = 고리가 위로 들린 각도, yaw = 고리 끝이 앞으로 도는 각도, pinch = 매듭 쪽 폭 비율, twist = 길 따라 비트는 각도, crown = 폭 가운데 부풀림"""
+    Lc = max(length - thick / 2, thick); Hc = max(height - thick, thick * 0.5)
+    ctrl = [(0, 0.06), (0.3, 0.46), (0.68, 0.5), (0.94, 0.28), (1, 0), (0.94, -0.28), (0.68, -0.46), (0.3, -0.36), (0, -0.06)]
+    la = math.radians(lift); R = Matrix.Rotation(math.radians(-side * yaw), 3, "Z")
+    A = Vector((side * math.cos(la), 0, math.sin(la))); U = Vector((-side * math.sin(la), 0, math.cos(la)))
+    pts = [Vector(loc) + R @ (A * (a * Lc) + U * (u * Hc)) for a, u in spline(ctrl, 56)]
+    return ribbon_band(pts, lambda s: width * (pinch + (1 - pinch) * math.sin(math.pi * s) ** 0.5), thick, m, side=R @ Vector((0, 1, 0)),
+                       twist=lambda s: side * twist * math.sin(2 * math.pi * s), crown=thick * 0.15 if crown is None else crown, name=name)
+
+def bow(loc, span, m, height=None, width=None, thick=None, knot=None, lift=26.0, yaw=8.0, tilt=0.0,
+        tails=True, tail_reach=None, tail_drop=None, tail_spread=28.0, tail_flare=None, name="bow"):
+    """나비 리본 한 벌: 고리 둘 + 매듭 + 꼬리 둘. loc = 리본이 앉는 윗면 위의 점(매듭 밑), span = 왼쪽 고리 끝에서 오른쪽 고리 끝까지.
+    height = 고리 바깥 높이(기본 span 의 0.4), width = 띠 폭이자 리본의 앞뒤 깊이(0.32), thick = 띠 두께(height 의 0.3),
+    knot = 매듭 반폭 (x, y, z). tilt = 고리와 매듭을 앞으로 숙이는 각도. tails = True 앞으로 꼬리 둘 · "both" 앞뒤로 넷 · False 없음.
+    tail_reach = 매듭에서 윗면 앞 모서리까지 거리(뚜껑이면 뚜껑 반깊이), tail_drop = 모서리 아래로 늘어지는 길이,
+    tail_spread = 꼬리가 옆으로 벌어지는 각도. 만든 부품 목록을 돌려준다"""
+    height = span * 0.4 if height is None else height; width = span * 0.32 if width is None else width
+    thick = height * 0.3 if thick is None else thick
+    kx, ky, kz = (span * 0.115, width * 0.56, span * 0.14) if knot is None else _v3(knot)
+    x, y, z = loc; K = (x, y, z + kz * 0.85)
+    top = [ribbon_loop(K, span / 2, height, width, thick, m, side=s, lift=lift, yaw=yaw, name=name + "_loop") for s in (-1, 1)]
+    top.append(sbox(K, (kx, ky, kz), m, n=3.2, name=name + "_knot"))
+    if tilt: move(top, rot=(tilt, 0, 0), pivot=loc)
+    parts = list(top)
+    if tails:
+        reach = span * 0.5 if tail_reach is None else tail_reach; dr = span * 0.24 if tail_drop is None else tail_drop
+        tw = width * 0.62
+        for dy in ((-1, 1) if tails == "both" else (-1,)):
+            for s in (-1, 1):
+                parts.append(drape((x + s * kx * 0.5, y + dy * ky * 0.3, z), (0, dy), max(reach - ky * 0.3, thick), dr, tw, thick * 0.6, m,
+                                   flare=tail_flare, slant=-s * dy * tail_spread, notch=tw * 0.4, taper=0.5, name=name + "_tail"))
+    return parts
+
+def lidded_box(loc, half, m, lid=0.3, lip=None, r=None, seam=None, ribbon=None, ribbon_w=None, ribbon_t=None, name="box"):
+    """뚜껑 있는 상자: 몸통 + 몸통보다 살짝 튀어나온 뚜껑 판 + (seam 색을 주면) 뚜껑 아래 이음 띠 + (ribbon 색을 주면) 십자 리본 띠.
+    loc·half 는 rbox 처럼 몸통 기준 전체의 가운데와 반폭 (x, y, z). lid = 전체 높이에서 뚜껑이 차지하는 비율, lip = 뚜껑이 몸통 밖으로 나오는 거리,
+    r = 모서리 반지름(작게 잡아야 판처럼 또렷하다). 리본 띠는 몸통과 뚜껑을 따로 감아 뚜껑에서 한 단 튀어나온다.
+    돌려주는 것: dict(body, lid, seam, bands, parts = 전부, top = 뚜껑 윗면 z, lid_z = 뚜껑 아랫면 z, lid_half = 뚜껑 반폭 (x, y, z), lid_loc = 뚜껑 가운데)"""
+    hx, hy, hz = _v3(half); x, y, z = loc; mn = min(hx, hy)
+    lid_h = 2 * hz * lid; body_h = 2 * hz - lid_h; z0, z1 = z - hz, z + hz
+    lip = mn * 0.07 if lip is None else lip
+    r = mn * 0.22 if r is None else r
+    rb = min(r, body_h * 0.4); rl = min(r, lid_h * 0.42)
+    b_loc, b_half = (x, y, z0 + (body_h + lid_h * 0.5) / 2), (hx, hy, (body_h + lid_h * 0.5) / 2)      # 몸통은 뚜껑 속까지 올라가 이음매에서 폭이 줄지 않는다
+    l_loc, l_half = (x, y, z1 - lid_h / 2), (hx + lip, hy + lip, lid_h / 2)
+    out = dict(body=rbox(b_loc, b_half, rb, m, name=name + "_body"), lid=rbox(l_loc, l_half, rl, m, name=name + "_lid"), seam=None, bands=[],
+               top=z1, lid_z=z1 - lid_h, lid_half=l_half, lid_loc=l_loc)
+    if seam is not None:
+        sh = hz * 0.07
+        out["seam"] = rbox((x, y, z1 - lid_h - sh * 0.6), (hx + lip * 0.45, hy + lip * 0.45, sh), sh * 0.9, seam, name=name + "_seam")
+    if ribbon is not None:
+        w = mn * 0.42 if ribbon_w is None else ribbon_w; t = mn * 0.07 if ribbon_t is None else ribbon_t
+        for ax in ("x", "y"):
+            out["bands"].append(box_band(b_loc, b_half, rb, w, t, ribbon, around=ax, name=name + "_band"))
+            out["bands"].append(box_band(l_loc, l_half, rl, w, t, ribbon, around=ax, name=name + "_band_lid"))
+    out["parts"] = [out["body"], out["lid"]] + ([out["seam"]] if out["seam"] else []) + out["bands"]
+    return out
+
 # ---------------------------------------------------------------- 부품 다루기
 def puff(outline, depth, m, p=2.4, nt=20, n=320, loc=(0, 0, 0), rot=(0, 0, 0), ysurf=None, name="puff"):
     """가운데에서 테두리가 다 보이는 외곽선 (x, z) 을 쿠션처럼 부풀린 덩어리. 정면 -Y, 두께 depth.
