@@ -1,6 +1,7 @@
 // 로컬 브리지. 화면(5173)이 부르면 claude -p / codex exec 를 띄우고, 새 아이콘은 Blender 헤드리스로 만든다.
 // 실행: pnpm bridge   (기본 포트 8787, 이 PC 안에서만 받는다)
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { AGENTS, askAgent, isInstalled, run, type AgentId } from "./agents.ts";
@@ -13,18 +14,28 @@ import { readGenerated, removeGenerated } from "./generated.ts";
 import type { SceneState } from "../src/lib/scene.ts";
 import { HQ_DIR, exclusive, renderHq } from "./hq.ts";
 import { parseHqRequest } from "../src/lib/render-config.ts";
-import { guardRequest, originAllowed } from "./guard.ts";
+import { DEFAULT_APP_PORT, guardRequest, originAllowed } from "./guard.ts";
 import { bestOf, drawSheets, finishRun, isRunId, modelRun, readRun, saveUpload, type Ctx } from "./sheetflow.ts";
 import { parseModelRequest, parseSheetRequest } from "../src/lib/sheet.ts";
 import { CONVERTED, defaultInbox, ensureInbox, pendingBlends, resolveInside, safeName, scanInbox, shortPath } from "./inbox.ts";
 
 const PORT = Number(process.env.BRIDGE_PORT ?? 8787);
+/** 앱(화면)이 뜬 포트. 브리지가 믿는 Origin 은 이 포트의 localhost, 127.0.0.1 뿐이다 */
+const APP_PORT = Number(process.env.PINCH_APP_PORT ?? DEFAULT_APP_PORT);
 const HARNESS = process.env.HARNESS ?? "";
 const BLENDER = process.env.BLENDER ?? "/opt/homebrew/bin/blender";
 const INBOX = resolve(defaultInbox());
 const root = resolve(import.meta.dirname, "..");
 const genDir = join(root, "public/models/generated");
 const genIndex = join(genDir, "index.json");
+
+// 시작 때마다 새로 만드는 무작위 토큰. 파일(권한 600)로 남기고 dev 서버가 앱 페이지에만 건넨다(vite.config.ts). 브리지를 다시 켜면 바뀐다.
+const TOKEN = randomBytes(32).toString("hex");
+const tokenFile = join(root, ".bridge", `token-${PORT}`);
+mkdirSync(join(root, ".bridge"), { recursive: true, mode: 0o700 });
+writeFileSync(tokenFile, TOKEN, { mode: 0o600 });
+process.on("exit", () => rmSync(tokenFile, { force: true }));
+for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => process.exit(0));
 
 type Job = { id: string; kind: "scene" | "icon" | "hq" | "sheet" | "model"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string; startedAt: number };
 const jobs = new Map<string, Job>();
@@ -298,14 +309,15 @@ const readBody = (req: IncomingMessage): Promise<unknown> =>
 createServer(async (req, res) => {
   // 이 PC 의 화면(localhost)만 허용한다. Host, Origin, 본문 형식이 어긋나면 일을 시작하기 전에 막는다.
   res.setHeader("vary", "origin");
-  const rejected = guardRequest(req, PORT);
-  if (rejected) return send(res, rejected.code, { error: rejected.error });
+  // 앱 Origin 에는 거절 사유도 읽히게 CORS 헤더를 먼저 붙인다(토큰이 낡았을 때 화면이 403 을 보고 새 토큰으로 다시 부른다)
   const origin = req.headers.origin ?? "";
-  if (originAllowed(origin)) {
+  if (originAllowed(origin, APP_PORT)) {
     res.setHeader("access-control-allow-origin", origin);
-    res.setHeader("access-control-allow-headers", "content-type, x-pinch-hq");
+    res.setHeader("access-control-allow-headers", "content-type, x-pinch-hq, x-pinch-token");
     res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
   }
+  const rejected = guardRequest(req, PORT, { appPort: APP_PORT, token: TOKEN });
+  if (rejected) return send(res, rejected.code, { error: rejected.error });
   if (req.method === "OPTIONS") return void res.writeHead(204).end();
   const url = new URL(req.url ?? "/", "http://localhost");
   try {

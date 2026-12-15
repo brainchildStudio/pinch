@@ -107,6 +107,10 @@ ok((await page.locator(`[data-asset="${id}"]`).count()) === 0, "새로 고쳐도
 ok((await page.locator('[data-asset^="inbox-"]').count()) === 2, "inbox 자산은 새로 고쳐도 남음");
 
 // 7. 폴더 밖 읽기 거절
-const evil = await page.evaluate(async () => (await fetch("http://127.0.0.1:8787/api/inbox/file?name=../../../etc/passwd")).status);
+// 브리지는 토큰을 요구하므로 앱 페이지가 받는 토큰을 붙여 부른다(토큰 없이는 403)
+const evil = await page.evaluate(async () => {
+  const { token } = (await (await fetch("/__pinch/token")).json()) as { token: string };
+  return (await fetch("http://127.0.0.1:8787/api/inbox/file?name=../../../etc/passwd", { headers: { "x-pinch-token": token } })).status;
+});
 ok(evil === 404, `폴더 밖 경로 거절 ${evil}`);
 await browser.close();

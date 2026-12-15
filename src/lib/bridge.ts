@@ -5,13 +5,34 @@ import type { StepId } from "./aiplan.ts";
 import type { SceneState } from "./scene.ts";
 
 export const BRIDGE = `http://127.0.0.1:${import.meta.env?.VITE_BRIDGE_PORT ?? 8787}`;
+
+// 브리지는 시작 때 만든 토큰을 요구한다. 토큰은 dev 서버가 이 앱 페이지(같은 Origin)에만 건넨다(/__pinch/token, vite.config.ts).
+// 브리지를 다시 켜면 토큰이 바뀌므로 403 이면 새로 받아 한 번 더 부른다.
+let token = "";
+async function getToken(fresh: boolean): Promise<string> {
+  if (token && !fresh) return token;
+  const res = await fetch("/__pinch/token", { cache: "no-store" });
+  if (res.ok) token = ((await res.json()) as { token?: string }).token ?? "";
+  return token;
+}
+/** 브리지로 보내는 fetch. 모든 호출이 이것을 거친다(토큰 헤더를 붙임). body 는 다시 보낼 수 있는 값(문자열, Blob)만 */
+export async function bfetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = async (fresh: boolean) => {
+    const headers = new Headers(init.headers);
+    const tk = await getToken(fresh).catch(() => "");
+    if (tk) headers.set("x-pinch-token", tk);
+    return fetch(`${BRIDGE}${path}`, { ...init, headers });
+  };
+  const res = await send(false);
+  return res.status === 403 ? send(true) : res;
+}
 export type AgentId = "claude" | "codex";
 export type Health = { ok: true; agents: Record<AgentId, boolean>; blender: boolean; harness: boolean; sandbox?: boolean };
 export type Job = { id: string; kind: "scene" | "icon" | "hq" | "sheet" | "model"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string };
 
 export async function health(): Promise<Health | null> {
   try {
-    const res = await fetch(`${BRIDGE}/api/health`, { signal: AbortSignal.timeout(1500) });
+    const res = await bfetch('/api/health', { signal: AbortSignal.timeout(1500) });
     return res.ok ? ((await res.json()) as Health) : null;
   } catch {
     return null;
@@ -19,7 +40,7 @@ export async function health(): Promise<Health | null> {
 }
 
 async function post(path: string, body: unknown): Promise<string> {
-  const res = await fetch(`${BRIDGE}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await bfetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const json = (await res.json()) as { id?: string; error?: string };
   if (!res.ok || !json.id) throw new Error(json.error ?? t('b3.bridgeResp', { n: res.status }));
   return json.id;
@@ -28,7 +49,7 @@ async function post(path: string, body: unknown): Promise<string> {
 /** 작업이 끝날 때까지 1초마다 본다. 진행 단계는 onStage 로 알린다. */
 export async function waitJob(id: string, onStage: (s: string, step?: StepId) => void): Promise<Job> {
   for (;;) {
-    const res = await fetch(`${BRIDGE}/api/jobs/${id}`);
+    const res = await bfetch(`/api/jobs/${id}`);
     const job = (await res.json()) as Job;
     if (job.status !== "running") return job;
     onStage(job.stage, job.step);
@@ -51,7 +72,7 @@ export const startPick = (batchId: string, index: number, existingIds: string[],
 /** 보관한 후보 묶음. 브리지가 꺼져 있으면 빈 목록 */
 export async function listCandidates(): Promise<CandidateBatch[]> {
   try {
-    const res = await fetch(`${BRIDGE}/api/candidates`);
+    const res = await bfetch('/api/candidates');
     return res.ok ? ((await res.json()) as CandidateBatch[]) : [];
   } catch {
     return [];
@@ -60,7 +81,7 @@ export async function listCandidates(): Promise<CandidateBatch[]> {
 
 /** AI 로 만든 아이콘 하나를 지운다(파일과 목록 항목). 생성물만 지워진다. */
 export async function deleteGenerated(id: string): Promise<void> {
-  const res = await fetch(`${BRIDGE}/api/generated/${encodeURIComponent(id)}`, { method: "DELETE" });
+  const res = await bfetch(`/api/generated/${encodeURIComponent(id)}`, { method: "DELETE" });
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? t('b3.bridgeResp', { n: res.status }));
 }
 
@@ -68,7 +89,7 @@ export type HqResult = { png: string; device: string; samples: number; renderSec
 
 /** 고퀄 렌더를 시작한다. 장면 값은 헤더, 본문은 glb. 이미 돌고 있으면 error "busy" */
 export async function startHq(req: HqRequest, glb: ArrayBuffer): Promise<string> {
-  const res = await fetch(`${BRIDGE}/api/hq`, { method: "POST", headers: { "content-type": "application/octet-stream", "x-pinch-hq": encodeURIComponent(JSON.stringify(req)) }, body: glb });
+  const res = await bfetch('/api/hq', { method: "POST", headers: { "content-type": "application/octet-stream", "x-pinch-hq": encodeURIComponent(JSON.stringify(req)) }, body: glb });
   const json = (await res.json()) as { id?: string; error?: string };
   if (!res.ok || !json.id) throw new Error(json.error ?? `bridge ${res.status}`);
   return json.id;
@@ -76,21 +97,21 @@ export async function startHq(req: HqRequest, glb: ArrayBuffer): Promise<string>
 
 /** 끝난 결과 PNG 를 받는다 */
 export async function fetchHqPng(path: string): Promise<Blob> {
-  const res = await fetch(`${BRIDGE}${path}`);
+  const res = await bfetch(path);
   if (!res.ok) throw new Error(`bridge ${res.status}`);
   return res.blob();
 }
 
 /** 보관한 후보 하나를 지운다 */
 export async function deleteCandidate(batchId: string, index: number): Promise<void> {
-  const res = await fetch(`${BRIDGE}/api/candidates/${encodeURIComponent(batchId)}/${index}`, { method: "DELETE" });
+  const res = await bfetch(`/api/candidates/${encodeURIComponent(batchId)}/${index}`, { method: "DELETE" });
   if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? t('b3.bridgeResp', { n: res.status }));
 }
 
 /** 생성 아이콘이 만들어진 때(id별). 브리지가 꺼져 있으면 빈 값 */
 export async function generatedDates(): Promise<Record<string, number>> {
   try {
-    const res = await fetch(`${BRIDGE}/api/generated`);
+    const res = await bfetch('/api/generated');
     if (!res.ok) return {};
     const list = (await res.json()) as { id: string; createdAt: number | null }[];
     return Object.fromEntries(list.filter((g) => g.createdAt).map((g) => [g.id, g.createdAt as number]));
@@ -105,7 +126,7 @@ export type SheetItem = { url?: string; error?: string }
 export const startSheet = (prompt: string, count: number, kind: Kind = 'icon', base = '') => post('/api/sheet', { prompt, count, kind, base })
 /** 내 그림(PNG, JPEG)을 시트로 올린다. 저장된 주소를 돌려준다 */
 export async function uploadSheet(file: Blob): Promise<string> {
-  const res = await fetch(`${BRIDGE}/api/sheet/upload`, { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file })
+  const res = await bfetch('/api/sheet/upload', { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: file })
   const json = (await res.json()) as { url?: string; error?: string }
   if (!res.ok || !json.url) throw new Error(json.error ?? t('b3.bridgeResp', { n: res.status }))
   return json.url
@@ -119,14 +140,14 @@ export type Run = { id: string; kind?: Kind; prompt: string; agent: AgentId; met
 export type ModelOpts = { agent: AgentId; kind?: Kind; model?: string; prompt: string; method: Method; sheet: string; rounds: number; note?: string; existingIds: string[]; runId?: string }
 /** 모델링 회차를 시작한다. runId 가 있으면 그 작업에 이어서 더 돈다 */
 export async function startModel(o: ModelOpts): Promise<{ id: string; runId: string }> {
-  const res = await fetch(`${BRIDGE}/api/model`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) })
+  const res = await bfetch('/api/model', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) })
   const json = (await res.json()) as { id?: string; runId?: string; error?: string }
   if (!res.ok || !json.id) throw new Error(json.error ?? t('b3.bridgeResp', { n: res.status }))
   return { id: json.id, runId: json.runId ?? '' }
 }
 export async function getRun(id: string): Promise<Run | null> {
   try {
-    const res = await fetch(`${BRIDGE}/api/runs/${encodeURIComponent(id)}`, { cache: 'no-store' })
+    const res = await bfetch(`/api/runs/${encodeURIComponent(id)}`, { cache: 'no-store' })
     return res.ok ? ((await res.json()) as Run) : null
   } catch {
     return null
