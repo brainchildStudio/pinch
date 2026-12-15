@@ -1,5 +1,6 @@
-import { STOP_COLOR, STOP_IOU, STOP_PROP, STOP_WIDTH, viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
+import { STOP_COLOR, STOP_DETAIL, STOP_IOU, STOP_PROP, STOP_WIDTH, viewsOf, type Kind, type Measure } from "../src/lib/sheet.ts";
 import { HOLE_JUDGED, holeLine, type HoleScore } from "../src/lib/holes.ts";
+import { type DetailScore } from "../src/lib/detail.ts";
 import { judgedViews, proportionLine, type PropScore } from "../src/lib/proportion.ts";
 import { colorName, regionLine, type ColorScore } from "../src/lib/colorScore.ts";
 import { shapeExamples, shapeToolGuide } from "./shapeGuide.ts";
@@ -46,11 +47,19 @@ const STYLE_REFS: [string, RegExp][] = [
 ];
 export const pickStyleRefs = (request: string, n = 2): string[] => STYLE_REFS.filter(([, re]) => !re.test(request)).slice(0, n).map(([name]) => name);
 
+/** 도형 정의 방식에서 곧은 벽, 큰 모서리, 굵은 손잡이를 만드는 법. cylinder 의 bevel 은 하네스에서 작게 잘려 큰 모서리가 안 나온다(12-15 머그 실측) */
+const dslTips = `
+## 곧은 벽, 큰 모서리, 굵은 손잡이 (컵, 통, 상자 같은 물건)
+- cylinder 의 bevel 은 1 을 줘도 모서리가 작게 잘립니다. 시트의 모서리 반지름이 높이의 10% 를 넘으면 cylinder 한 개로 만들지 않습니다.
+- 큰 둥근 모서리가 있는 곧은 몸통: 몸통 cylinder 는 모서리 반지름 rc 만큼 안쪽으로 줄여(높이를 위아래 rc 씩 줄이고) 두고, 아래 모서리에 torus(큰 반지름 = 몸통 반지름 - rc, 작은 반지름 = rc)를 pos 높이 rc 에 놓아 둥글립니다. 바닥 가운데는 반지름 (몸통 반지름 - rc)인 얇은 cylinder 로 채웁니다. 위 모서리도 시트가 둥글면 같게 합니다. 벽은 반지름 하나로 곧게 둡니다(몸통을 부풀리거나 입구를 벌리지 않습니다).
+- 손잡이는 torus 를 rot [90,0,0] 으로 세워 몸통 옆면에 반쯤 묻어 만듭니다. 작은 반지름 = 시트의 「구멍 둘레 살 두께」의 절반(높이 대비 비율 x 몸통 높이 / 2). 가늘게 만들지 않고, 구멍 크기는 시트와 같게 큰 반지름으로 맞춥니다.
+`;
+
 /** 첫 회차(도형 정의 방식)에 붙이는 글 */
 export const dslSheetNote = `
 ## 기준 시트 (그림 첨부)
 첨부한 그림 한 장은 이 아이콘의 기준 시트입니다. 같은 물건을 왼쪽부터 정면, 3/4, 옆모습으로 그렸습니다. 정의는 이 그림의 실루엣, 비율, 부품 배치, 색 역할을 최대한 똑같이 따라야 합니다. 그림에 없는 부품은 더하지 않습니다. 정면, 3/4, 옆모습이 모두 그림과 맞아야 합니다.
-`;
+${dslTips}`;
 
 /** 도형 정의 방식에 시트 색을 알리는 글. 정의에는 hex 를 쓰지 않고 sheet1, sheet2 ... 역할 이름만 쓴다(hex 는 서버가 sheetColors 로 넣음) */
 export function sheetColorsNote(colors: readonly { hex: string; share: number }[]): string {
@@ -62,7 +71,7 @@ ${colors.map((c, i) => `- sheet${i + 1} ${colorName(c.hex)} ${c.hex} (면적 ${M
 `;
 }
 
-type ScoreIn = { views: readonly number[]; mean: number; color?: ColorScore; prop?: PropScore; hole?: HoleScore };
+type ScoreIn = { views: readonly number[]; mean: number; color?: ColorScore; prop?: PropScore; hole?: HoleScore; detail?: DetailScore; detailNotes?: string[] };
 /** 점수 글: 실루엣 겹침 한 줄, 색 영역 겹침은 시점마다 묶음별 점수와 빠진 곳, 넘친 곳, 비율은 시점마다 어긋난 줄 묶음 */
 export function scoreLine(kind: Kind, s: ScoreIn): string {
   const vs = viewsOf(kind);
@@ -77,11 +86,18 @@ ${vs.map((v, i) => `- ${v.ko}: ${regionLine({ iou: c.views[i], regions: c.region
   const p = s.prop;
   const js = judgedViews(kind);
   const hole = s.hole ? holeLine(s.hole.detail[HOLE_JUDGED[0]], s.hole.score) : "";
+  const detail = s.detail ? detailBlock(s.detail, s.detailNotes ?? []) : "";
   return `${sil}
 ${colors}
 비율: ${js.map((i) => `${vs[i].ko} ${p.views[i]}`).join(", ")}, 가장 낮은 값 ${p.score} (1 - 줄별 폭 차이의 최대, 기준 ${STOP_PROP} = 모든 줄의 폭 차이 ${STOP_WIDTH} 안). 세 점수가 모두 기준을 넘어야 끝납니다.
-비율별(실루엣을 위에서 아래로 ${p.detail[js[0]]?.sheet.length ?? 0}줄로 나눠 잰 폭, 가장 넓은 폭 = 1. 아래는 시트와 어긋난 부위입니다. 그 부위의 폭을 시트 값에 맞추세요):
-${js.map((i) => `- ${vs[i].ko}: ${proportionLine(p.detail[i])}\n  모델 ${p.detail[i].model.join(" ")}\n  시트 ${p.detail[i].sheet.join(" ")}`).join("\n")}${hole ? `\n${hole}` : ""}`;
+비율별(실루엣을 위에서 아래로 ${p.detail[js[0]]?.sheet.length ?? 0}줄로 나눠 잰 폭, 가장 넓은 폭 = 1. 아래는 시트와 어긋난 부위입니다. 그 부위의 폭을 시트 값에 맞추세요. 비율의 폭은 손잡이처럼 튀어나온 부품까지 합친 전체 폭이니, 그 폭을 몸통을 부풀려 채우지 말고 부품 길이로 맞춥니다):
+${js.map((i) => `- ${vs[i].ko}: ${proportionLine(p.detail[i])}\n  모델 ${p.detail[i].model.join(" ")}\n  시트 ${p.detail[i].sheet.join(" ")}`).join("\n")}${hole ? `\n${hole}` : ""}${detail ? `\n${detail}` : ""}`;
+}
+
+/** 모양 세부 점수 글: 손잡이를 뺀 몸통 벽, 모서리 둥글기, 손잡이 굵기(detail.ts). 어긋난 곳이 있으면 어디를 어떻게 고칠지까지 */
+function detailBlock(d: DetailScore, notes: readonly string[]): string {
+  const head = `모양 세부: ${d.score} (기준 ${STOP_DETAIL}. 몸통 벽 ${d.wall}, 모서리 둥글기 ${d.corner}${d.ring == null ? "" : `, 손잡이 굵기 ${d.ring}`}. 정면과 옆 가운데 낮은 값)`;
+  return notes.length ? `${head}\n${notes.map((n) => `- ${n}`).join("\n")}` : `${head}. 시트와 어긋난 곳이 없습니다.`;
 }
 
 const overlayGuide = `겹침 그림은 두 실루엣을 같은 크기로 맞춰 겹친 것입니다(회색 = 같이 찬 곳, 빨강 = 기준에만 있는 곳, 파랑 = 모델에만 있는 곳). 빨강은 모델에 더 채워야 할 곳, 파랑은 줄여야 할 곳입니다. 색 영역 그림은 같은 자리 맞춤으로 안쪽 색을 견준 것입니다(연한 색 = 시트와 모델이 같은 색인 곳, 진한 색 = 시트는 그 색인데 모델은 다른 색이거나 빈 곳, 짙은 회색 = 시트에는 없는데 모델만 찬 곳). 진한 색이 보이는 자리에 그 색 부품이 와야 합니다(예: 몸통 한가운데 진한 분홍 세로 띠 = 리본이 거기까지 이어져야 함). 실루엣이 맞아도 색 영역이 어긋나면 부품의 길이, 굵기, 자리가 틀린 것입니다. 폭 비교 그림은 두 실루엣의 높이별 폭을 높이와 가장 넓은 폭에 맞춰 가운데로 모아 겹친 것입니다(회색 = 같은 폭, 빨강 = 시트가 더 넓은 높이, 파랑 = 모델이 더 넓은 높이, 왼쪽 검은 눈금 = 기준을 넘은 줄). 몸통이 홀쭉하거나 뚜껑만 튀어나온 것, 바닥 모서리의 둥근 정도가 여기서 보입니다. 구멍 그림은 물체 안에 갇힌 바탕(고리 구멍, 손잡이 안쪽)만 따로 견준 것입니다(회색 = 같은 자리의 구멍, 빨강 = 시트에만 있는 구멍이라 모델에서 더 뚫어야 할 곳, 파랑 = 모델에만 있는 구멍이라 메워야 할 곳, 구멍이 없으면 빈칸). 세 그림에서 가장 큰 어긋남부터 고치세요.`;
@@ -107,6 +123,7 @@ ${boardGuide("icon")}
 ${request}
 
 ${measures}
+${dslTips}
 ## 회차 ${round}/${max} 점수
 ${scoreLine("icon", score)}
 ${note ? `\n## 사용자 메모 (꼭 반영)\n${note}\n` : ""}

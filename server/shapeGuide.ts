@@ -1,7 +1,7 @@
 // bpy 직접 방식 프롬프트에 넣는 도형 도구 안내와 예시. 도구는 scripts/shape_tools.py(출처 icons-3d/lib/common.py), 예시도 그 폴더의 아이콘 스크립트에서 build() 만 옮겼다.
 
 /** bpy_round.py 가 스크립트에 넘겨 주는 도형 도구 이름. shape_tools.py 에 같은 이름의 함수가 있어야 한다(테스트가 확인) */
-export const SHAPE_TOOLS = ["ball", "sbox", "rbox", "cyl", "torus", "tube", "lathe", "slab", "puff", "ribbon_band", "box_band", "drape", "ribbon_loop", "bow", "lidded_box", "spline", "round_poly", "move", "fuse", "stick", "hit", "subsurf"] as const;
+export const SHAPE_TOOLS = ["ball", "sbox", "rbox", "cyl", "torus", "tube", "handle", "lathe", "slab", "puff", "ribbon_band", "box_band", "drape", "ribbon_loop", "bow", "lidded_box", "spline", "round_poly", "move", "fuse", "stick", "hit", "subsurf"] as const;
 
 export const shapeToolGuide = `## 도형 도구 (이미 들어 있습니다. import 없이 바로 부릅니다)
 모델은 \`def build():\` 함수 하나로 씁니다. 그 안에서 아래 도구로 부품을 만들기만 하면 됩니다(바깥에서 build() 를 부르고, 합치기와 크기 맞추기도 바깥에서 합니다). bpy.ops.mesh.primitive_*_add 같은 맨 bpy 는 도구로 안 되는 모양에만 씁니다.
@@ -13,6 +13,7 @@ export const shapeToolGuide = `## 도형 도구 (이미 들어 있습니다. imp
 - cyl(loc, r, h, m, bevel=None, r_top=None): 모서리 둥근 원기둥, 원판, 원뿔대. 축은 z, loc 은 가운데. r_top 으로 위를 좁힙니다. 정면을 보게 하려면 rot=(90, 0, 0).
 - torus(loc, R, r, m, squash=1.0): 고리(축 z). 세우려면 rot=(90, 0, 0).
 - tube(path, r, m): 3D 점들을 따라가는 둥근 관, 양끝은 반구. 점을 (x, y, z, r) 로 주면 굵기가 변합니다. 점이 적으면 spline() 으로 먼저 늘립니다.
+- handle(loc, reach, height, r, m, side=1): D 모양 손잡이(컵, 주전자, 가방). loc 은 벽 바깥 면 위 가운데 점(x 는 벽 면, z 는 손잡이 가운데 높이), side 1 은 오른쪽(+x) / -1 은 왼쪽, reach 는 벽에서 바깥 끝까지, height 는 바깥 높이, r 은 관 반지름. 구멍 둘레 살 두께는 2r 이고 구멍은 폭 reach - 2r, 높이 height - 4r 로 남습니다. 양끝은 벽에 묻힙니다.
 - lathe(profile, m, loc=(0, 0, 0)): (반지름, 높이) 옆선을 z 축으로 돌린 회전체.
 - slab(outline, depth, m, bevel=0.05, loc=(0, 0, 0)): (x, z) 윤곽을 앞뒤(y)로 depth 만큼 두껍게 만든 판. 가장자리가 둥글게 말립니다. 톱니, 별, 하트, 집처럼 평면 윤곽이 중요한 모양에 씁니다.
 - puff(outline, depth, m, p=2.4, loc=(0, 0, 0)): (x, z) 윤곽을 쿠션처럼 부풀린 덩어리. 오목한 윤곽(별)도 됩니다. p 가 클수록 면이 평평합니다.
@@ -38,6 +39,12 @@ export const shapeToolGuide = `## 도형 도구 (이미 들어 있습니다. imp
 좌표
 - 앞이 -y(카메라가 -y 쪽에서 봅니다), 오른쪽이 +x, 위가 +z, 바닥은 z = 0. 물체를 바닥 위, x 와 y 는 원점 가운데에 세웁니다.
 - 크기는 자유입니다(바깥에서 긴 변을 맞춥니다). 높이나 폭 하나를 1.0 으로 두면 편합니다.
+
+곧은 벽과 큰 모서리, 굵은 손잡이 (컵, 통, 상자 같은 물건)
+- 곧은 벽에 큰 둥근 모서리는 cyl(loc, r, h, m, bevel=시트 모서리 반지름) 이나 rbox 로 한 부품에 만듭니다. 시트의 모서리 반지름(높이 대비 %)을 높이에 곱해 bevel 에 넣습니다. 한쪽 끝만 따로 둥글게 하려면 lathe 로 옆선(바닥 중심, 바닥 모서리 호, 곧은 벽, 입구)을 그립니다.
+- lathe 옆선의 모서리는 각진 점 몇 개로 깎지 않습니다(면이 잘려 보입니다). round_poly(점들, 모서리 반지름, seg=10, closed=False) 로 호를 점 여러 개로 그린 뒤 넘깁니다.
+- lathe 옆선의 벽 구간은 반지름 하나로 곧게 둡니다. 가운데를 부풀리거나 위가 벌어지면 술통이나 나팔이 됩니다. 손잡이 폭은 몸통을 키워 채우지 않고 손잡이로 맞춥니다.
+- 손잡이는 handle() 로 만들고 r(관 반지름)을 시트의 구멍 둘레 살 두께의 절반에 맞춥니다(가늘게 만들지 않습니다). 구멍은 시트 크기로 남깁니다.
 
 알아 둘 것
 - 날카로운 모서리를 두지 않습니다. 모든 도형에 bevel 이나 둥근 값(r, n)을 줍니다.

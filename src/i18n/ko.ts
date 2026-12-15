@@ -414,6 +414,7 @@ export const ko = {
   's.scoreColor': '색 영역 {mean}',
   's.scoreProp': '비율 {mean}',
   's.scoreHole': '구멍 {mean}',
+  's.scoreDetail': '세부 {mean}',
   's.silLabel': '실루엣',
   's.colorLabel': '색 영역',
   's.propLabel': '비율',

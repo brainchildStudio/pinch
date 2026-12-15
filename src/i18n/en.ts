@@ -416,6 +416,7 @@ export const en: Record<keyof typeof ko, string> = {
   's.scoreColor': 'Color regions {mean}',
   's.scoreProp': 'Proportion {mean}',
   's.scoreHole': 'Holes {mean}',
+  's.scoreDetail': 'Detail {mean}',
   's.silLabel': 'Silhouette',
   's.colorLabel': 'Color regions',
   's.propLabel': 'Proportion',

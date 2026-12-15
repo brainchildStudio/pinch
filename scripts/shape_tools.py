@@ -318,6 +318,15 @@ def tube(path, r, m, seg=24, up=None, name="tube"):
         for j in range(seg): bm.faces.new((prev[j], prev[(j + 1) % seg], pole))
     return _new(bm, name, m)
 
+def handle(loc, reach, height, r, m, side=1, sink=None, name="handle"):
+    """D 모양 손잡이(컵, 주전자, 가방). loc 은 벽 바깥 면 위 손잡이 가운데 점(x 는 벽 면, z 는 손잡이 가운데 높이).
+    side 는 1 오른쪽(+x) / -1 왼쪽. reach 는 벽에서 손잡이 바깥 끝까지, height 는 손잡이 바깥 높이, r 은 관 반지름(구멍 둘레 살 두께 = 2r).
+    구멍은 폭 reach - 2r, 높이 height - 4r 이 남는다. 양끝은 벽 안에 sink 만큼 묻힌다"""
+    sink = r * 0.8 if sink is None else sink
+    pr, hh = max(reach - r, r), max((height - 2 * r) / 2, r)
+    pts = round_poly([(-sink, hh), (pr, hh), (pr, -hh), (-sink, -hh)], min(pr, hh) * 0.95, seg=10, closed=False)
+    return tube([(loc[0] + side * x, loc[1], loc[2] + z, r) for x, z in pts], r, m, name=name)
+
 def slab(outline, depth, m, bevel=0.05, loc=(0, 0, 0), rot=(0, 0, 0), n=360, prof=8, name="slab"):
     """2D 외곽선 (x, z) 을 앞뒤(Y)로 두껍게 뽑은 판. 정면이 -Y, y 는 -depth/2 ~ +depth/2.
     bevel = 둥글림. 숫자 하나 또는 (안쪽으로 깎는 폭, 앞뒤로 깎는 깊이). 깎는 폭은 모양에서 가장 좁은 곳
