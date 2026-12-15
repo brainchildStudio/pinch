@@ -1,0 +1,14 @@
+{
+  "name": "예시 프리셋",
+  "rig": { "armAxis": "z", "headAxis": "z", "mirrorRight": true },
+  "faces": {
+    "smile": ["EyesDot", "MouthSmile"],
+    "wow": ["EyesDot", "MouthO"]
+  },
+  "emotions": [
+    { "id": "wave", "label": "손 흔들기", "first": true, "pose": { "armL": 0, "armR": 110, "head": 4 }, "face": "smile" },
+    { "id": "cheer", "label": "응원", "first": true, "pose": { "armL": 120, "armR": 120, "head": 0 }, "face": "smile" },
+    { "id": "gift", "label": "선물", "first": true, "pose": { "armL": 50, "armR": 50, "head": 0 }, "face": "smile", "prop": "gift" },
+    { "id": "oops", "label": "앗", "pose": { "armL": 30, "armR": 30, "head": -6 }, "face": "wow", "exclaim": true }
+  ]
+}
