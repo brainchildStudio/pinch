@@ -141,6 +141,12 @@ const P: Record<string, ReactNode> = {
       <path d="M8 5v3.2l2 1.3" />
     </>
   ),
+  info: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 7.2v3.6M8 5.1v.1" />
+    </>
+  ),
   undo: <path d="M5.5 3.5L2.5 6.5l3 3M3 6.5h5.5a3.5 3.5 0 0 1 0 7H6" />,
   redo: <path d="M10.5 3.5l3 3-3 3M13 6.5H7.5a3.5 3.5 0 0 0 0 7H10" />,
   alert: (

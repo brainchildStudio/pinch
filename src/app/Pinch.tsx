@@ -28,6 +28,7 @@ import type { AiFocus } from './SheetFlow'
 import { FreshImg } from './FreshImg'
 import { actionTargets, type Target } from '../lib/aiplan.ts'
 import { HqRender } from './HqRender'
+import { ModeSwitch, PackMode, type Mode } from './PackMode'
 import { LibraryPane, SetLock, VersionsPane } from './Library'
 import { ViewGizmo } from './ViewGizmo'
 import { Viewport3d, NO_INSPECT, type Inspect, type AnimState, type ClipInfo, type ViewportHandle } from './Viewport3d'
@@ -157,6 +158,7 @@ function Workbench() {
   const [assets, setAssets] = useState<Asset[]>([])
   const [loaded, setLoaded] = useState(false)
   const [locals, setLocals] = useState<Local[]>([])
+  const [mode, setMode] = useState<Mode>('bench')
   const [kind, setKind] = useState<'character' | 'icon'>('character')
   const [query, setQuery] = useState('')
   const [lib, setLib] = useState(false)
@@ -705,6 +707,18 @@ function Workbench() {
 
   if (!ready) return <div className="pinch-app k-wk" aria-busy="true" />
 
+  // 캐릭터 팩 모드: 같은 보관함과 브리지 연결을 쓰되 화면과 상태는 따로 둔다
+  if (mode === 'pack') {
+    const importForPack = (f: File): Item => {
+      const l = fromRec({ id: `imp-${Date.now().toString(36)}-p`, name: f.name.replace(/\.glb$/i, ''), kind: 'character', blob: f, thumb: null, added: Date.now() })
+      setLocals((ls) => [...ls, l])
+      void saveImport(toRec(l))
+      const { url: _u, blob: _b, added: _a, ...rest } = l
+      return rest
+    }
+    return <PackMode items={items} health={bridge} onMode={setMode} share={share} importFile={importForPack} />
+  }
+
   const checks = runChecks(state, size, PALETTE)
   const open = openChecks(checks)
   const errors = open.filter((c) => c.sev === 'err').length
@@ -795,6 +809,7 @@ function Workbench() {
           <img className="k-logo" src="/brand/mark-22.png" srcSet="/brand/mark-44.png 2x, /brand/mark-66.png 3x" width={22} height={22} alt="" />
           Pinch
         </div>
+        <ModeSwitch mode={mode} onMode={setMode} />
         <ol className="k-steps" aria-label={t('w3.steps')}>
           {steps().map((s, i) => (
             <li key={s} className={`${i < step ? 'is-done' : ''} ${i === Math.min(step, 2) ? 'is-now' : ''}`}>

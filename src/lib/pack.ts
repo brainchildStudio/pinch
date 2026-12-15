@@ -1,4 +1,5 @@
 // 캐릭터 팩 한 개의 상태: 버전, 고른 감정, 칸별 진행. 규칙만 두고 화면과 저장 방식은 모른다.
+import type { Pose } from './emotions.ts'
 import type { Crop } from './sticker.ts'
 import { PACK_ID } from './sticker.ts'
 
@@ -8,9 +9,11 @@ export type CellStatus = 'idle' | 'running' | 'done' | 'failed'
 /** 화면에 보이는 칸 상태. stale 은 「모델 바뀜」: 뽑은 뒤 채택 버전이 바뀐 칸 */
 export type CellView = 'idle' | 'running' | 'done' | 'failed' | 'stale'
 
-export type Cell = { status: CellStatus; model?: number; kb?: number; kbStill?: number; error?: string; flag?: boolean }
+export type Cell = { status: CellStatus; model?: number; kb?: number; kbStill?: number; error?: string; flag?: boolean; skip?: boolean; at?: number }
 /** 한 버전이 쓰는 모델 파일. url 은 주소로 읽는 것, key 는 이 기기에 가져온 파일 */
 export type Version = { n: number; url?: string; key?: string; note: string; at: number }
+/** 감정별로 이 팩에서만 바꾼 값. 프리셋 파일은 건드리지 않는다 */
+export type Tweak = { pose?: Partial<Pose>; face?: string; prop?: string | null }
 export type Pack = {
   id: string
   name: string
@@ -24,6 +27,7 @@ export type Pack = {
   chosen: string[]
   cells: Record<string, Cell>
   crop?: Crop
+  tweaks?: Record<string, Tweak>
   updated: number
 }
 
@@ -44,16 +48,16 @@ export function cellView(p: Pack, id: string): CellView {
   return c.status
 }
 
-export type Counts = { chosen: number; usable: number; stale: number; failed: number; idle: number; running: number; flagged: number; drawn: number }
+export type Counts = { chosen: number; usable: number; skipped: number; stale: number; failed: number; idle: number; running: number; flagged: number; drawn: number }
 
 /** 고른 감정만 센다. usable = 팩에 들어가는 칸, drawn = 뽑은 칸(제외 포함) */
 export function counts(p: Pack, order: readonly string[]): Counts {
-  const c: Counts = { chosen: 0, usable: 0, stale: 0, failed: 0, idle: 0, running: 0, flagged: 0, drawn: 0 }
+  const c: Counts = { chosen: 0, usable: 0, skipped: 0, stale: 0, failed: 0, idle: 0, running: 0, flagged: 0, drawn: 0 }
   for (const id of order) {
     if (!p.chosen.includes(id)) continue
     c.chosen++
     const v = cellView(p, id)
-    if (v === 'done') c.usable++
+    if (v === 'done') cellOf(p, id).skip ? c.skipped++ : c.usable++
     else if (v === 'stale') c.stale++
     else if (v === 'failed') c.failed++
     else if (v === 'running') c.running++
@@ -65,7 +69,7 @@ export function counts(p: Pack, order: readonly string[]): Counts {
 }
 
 /** 팩에 들어갈 감정(순서는 프리셋 순서) */
-export const usableIds = (p: Pack, order: readonly string[]): string[] => order.filter((id) => p.chosen.includes(id) && cellView(p, id) === 'done')
+export const usableIds = (p: Pack, order: readonly string[]): string[] => order.filter((id) => p.chosen.includes(id) && cellView(p, id) === 'done' && !cellOf(p, id).skip)
 
 /** 아직 안 뽑은 칸(남은 종 뽑기) */
 export const pendingIds = (p: Pack, order: readonly string[]): string[] => order.filter((id) => p.chosen.includes(id) && cellView(p, id) === 'idle')
@@ -75,7 +79,7 @@ export const redrawIds = (p: Pack, order: readonly string[]): string[] =>
   order.filter((id) => {
     if (!p.chosen.includes(id)) return false
     const v = cellView(p, id)
-    return v === 'failed' || v === 'stale' || (v === 'done' && !!cellOf(p, id).flag)
+    return v === 'failed' || v === 'stale' || (v === 'done' && !cellOf(p, id).skip && !!cellOf(p, id).flag)
   })
 
 /** 3종 먼저 뽑기가 끝났나: 먼저 뽑을 칸이 모두 뽑혔고(실패 없이) */
@@ -142,4 +146,21 @@ export function writePacks(packs: readonly Pack[], store: Store | undefined = ty
   } catch {
     /* 저장소 막힘: 이번 방문만 */
   }
+}
+
+/** 이 팩에서 바꾼 값을 프리셋 감정 위에 덮는다 */
+export function withTweak<E extends { id: string; pose: Pose; face: string; prop: string | null }>(p: Pack, e: E): E {
+  const t = p.tweaks?.[e.id]
+  return t ? { ...e, pose: { ...e.pose, ...t.pose }, face: t.face ?? e.face, prop: t.prop === undefined ? e.prop : t.prop } : e
+}
+
+/** 값을 바꾸면 이미 뽑은 칸은 다시 뽑을 칸(표시)이 된다 */
+export function setTweak(p: Pack, id: string, patch: Tweak, reset = false): Pack {
+  const cur = reset ? {} : p.tweaks?.[id] ?? {}
+  const next: Tweak = { ...cur, ...patch, pose: patch.pose ? { ...cur.pose, ...patch.pose } : cur.pose }
+  const tweaks = { ...p.tweaks, [id]: next }
+  if (reset) delete tweaks[id]
+  const c = p.cells[id]
+  const cells = c?.status === 'done' ? { ...p.cells, [id]: { ...c, flag: true } } : p.cells
+  return { ...p, tweaks, cells, updated: Date.now() }
 }

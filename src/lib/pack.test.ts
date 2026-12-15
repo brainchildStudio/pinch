@@ -51,6 +51,18 @@ describe('칸 상태', () => {
   })
 })
 
+describe('팩 제외', () => {
+  test('제외한 칸은 팩에 안 들어가고 다시 뽑을 칸에도 안 뜸', () => {
+    let p = done(done(choose(mk(), ['a', 'b']), 'a'), 'b')
+    p = setCell(setCell(p, 'a', { skip: true }), 'b', { flag: true })
+    expect(usableIds(p, ORDER)).toEqual(['b'])
+    expect(counts(p, ORDER)).toMatchObject({ usable: 1, skipped: 1, drawn: 2 })
+    expect(redrawIds(p, ORDER)).toEqual(['b'])
+    p = setCell(p, 'a', { flag: true })
+    expect(redrawIds(p, ORDER)).toEqual(['b'])
+  })
+})
+
 describe('단계 잠금', () => {
   test('고르기 전에는 5단계가 잠기고 뽑으면 열린다', () => {
     let p: Pack | null = null
