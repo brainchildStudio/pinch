@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { bestRound, checkBpyScript, composeBoard, extractPython, iou, maskOf, normalizeMask, maskOptOf, measureMask, parseModelName, parseModelRequest, stopScore, viewsOf, parseSheetRequest, scoreViews, shouldStop, splitPanels, type Img } from './sheet.ts'
+import { bestRound, checkBpyScript, composeBoard, extractPython, importedModules, iou, maskOf, normalizeMask, maskOptOf, measureMask, parseModelName, parseModelRequest, stopScore, viewsOf, parseSheetRequest, scoreViews, shouldStop, splitPanels, type Img } from './sheet.ts'
 import { decodePng, encodePng } from '../../server/png.ts'
 
 /** 흰 바탕 w x h 에 (x0,y0)-(x1,y1) 사각형 */
@@ -140,6 +140,31 @@ describe('bpy 스크립트 검사', () => {
   })
   test.each(['import os', 'import subprocess', 'open("/etc/hosts")', 'exec("x")', 'bpy.ops.wm.quit_blender()', '__import__("os")', 'from os import path'])('막는다: %s', (s) => {
     expect(checkBpyScript(s).length).toBeGreaterThan(0)
+  })
+  // 보안 보고서 H1: 예전 정규식을 통과한 우회 9종. 진짜 방어선은 샌드박스지만 쉬운 우회는 여기서 걸러 에이전트가 고쳐 쓰게 한다
+  const BYPASS: Record<string, string> = {
+    '콤마 import': 'import bpy, subprocess\nbpy.ops.mesh.primitive_cube_add()\n',
+    '줄 잇기 import': 'import bpy\nimport \\\n os\nos.system("id")\n',
+    'getattr(builtins) 문자열 이어붙이기': 'import bpy, builtins\ngetattr(builtins, "op" + "en")("/etc/hosts")\n',
+    'io.FileIO': 'import bpy, io\nio.FileIO("/etc/hosts")\n',
+    '__builtins__ 인덱싱': 'import bpy\n__builtins__["__imp" + "ort__"]("os")\n',
+    'bpy.data.texts.load': 'import bpy\nbpy.data.texts.load("/tmp/x.py")\n',
+    'texts.new().as_module()': 'import bpy\nt = bpy.data.texts.new("x")\nt.write("import os")\nt.as_module()\n',
+    'bpy.utils.execfile': 'import bpy\nbpy.utils.execfile("/tmp/x.py")\n',
+    'bpy.ops 별칭': 'import bpy\no = bpy.ops\no.wm.save_as_mainfile(filepath="/tmp/a.blend")\n',
+    'bpy.ops getattr': 'import bpy\ngetattr(bpy, "ops").wm.quit_blender()\n',
+    'from bpy import ops': 'from bpy import ops\nops.wm.quit_blender()\n',
+    'bpy.utils.os 로 돌아가기': 'import bpy\nbpy.utils.os.system("id")\n',
+    'import 허용 목록 밖(random 도 아님)': 'import bpy\nimport json\n',
+    'as 별칭 import': 'import bpy\nimport os as o\n',
+  }
+  test.each(Object.entries(BYPASS))('우회를 막는다: %s', (_name, src) => {
+    expect(checkBpyScript(src).length).toBeGreaterThan(0)
+  })
+  test('보고서 대조군과 정상 글은 그대로 통과', () => {
+    expect(checkBpyScript('import bpy\nimport bmesh, math\nfrom mathutils import Vector\nbpy.ops.object.select_all(action="DESELECT")\nbpy.ops.mesh.primitive_uv_sphere_add(radius=1)\nbpy.ops.transform.translate(value=(0, 0, 1))\n')).toEqual([])
+    expect(checkBpyScript('def build():\n    ball(1.0, "#53bd83")\n')).toEqual([])
+    expect(importedModules('import bpy, math as m\nfrom mathutils import (Vector,\n  Matrix)\nimport a.b.c')).toEqual(['mathutils', 'bpy', 'math', 'a'])
   })
   test('코드펜스 안을 꺼낸다', () => {
     expect(extractPython('설명\n```python\nimport bpy\n```\n끝')).toBe('import bpy')

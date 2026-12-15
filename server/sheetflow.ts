@@ -1,14 +1,15 @@
 // 시트 먼저 아이콘: GPT 그림 시트 만들기, 시트 기준 모델링 회차(도형 정의 | bpy 직접), 비교판과 겹침 점수.
 // 브리지(index.ts)가 부른다. 그림 생성은 codex exec(ChatGPT 요금제, API 키 없음), 모델링 글은 claude 나 codex.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { askAgent, run, type AgentId } from "./agents.ts";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join } from "node:path";
+import { AGENTS, askAgent, run, type AgentId } from "./agents.ts";
+import { resolveInside } from "./inbox.ts";
 import { decodePng, encodePng, isPng } from "./png.ts";
 import { bpyFixPrompt, bpyPrompt, charSheetPrompt, dslFixPrompt, dslSheetNote, measureText, pickStyleRefs, sheetColorsNote, sheetPrompt } from "./sheetPrompts.ts";
 import { iconPrompt } from "./prompts.ts";
 import { extractJson } from "../src/lib/actions.ts";
 import { validateIcon } from "../src/lib/dsl.ts";
-import { VIEWS, bestRound, checkBpyScript, composeBoard, extractPython, maskOf, maskOptOf, measureMask, scoreViews, shouldStop, splitPanels, stopScore, totalScore, viewsOf, type Kind, type Method, type ModelRequest, type Score, type SheetRequest } from "../src/lib/sheet.ts";
+import { SHEET_URL, VIEWS, bestRound, checkBpyScript, composeBoard, extractPython, maskOf, maskOptOf, measureMask, scoreViews, shouldStop, splitPanels, stopScore, totalScore, viewsOf, type Kind, type Method, type ModelRequest, type Score, type SheetRequest } from "../src/lib/sheet.ts";
 import { colorCell, colorScore, colorView, sheetPalette, solidMask, type ColorScore } from "../src/lib/colorScore.ts";
 import { HOLE_JUDGED, holeCell, holeScore, holeView, type HoleScore } from "../src/lib/holes.ts";
 import { PROP_ROWS, proportionCell, proportionOf, proportionScore, type PropScore } from "../src/lib/proportion.ts";
@@ -19,7 +20,14 @@ type Step = (s: string) => void;
 const sheetsUrl = (batch: string) => `/models/generated/sheets/${batch}`;
 const runsUrl = (id: string) => `/models/generated/runs/${id}`;
 const sheetsDir = (c: Ctx) => join(c.genDir, "sheets");
-const runsDir = (c: Ctx) => join(c.genDir, "runs");
+/**
+ * 모델링 작업 폴더는 public/ 밖(.bridge/runs)에 둔다. public/ 아래면 샌드박스 안 코드가 쓴 파일이 앱 Origin 으로 서빙된다(보안 보고서 H1).
+ * 화면이 보는 결과물(그림, glb)만 회차가 끝날 때 검사해서 public/models/generated/runs/<id>/ 로 복사한다(publishRound).
+ */
+const runsDir = (c: Ctx) => join(c.root, ".bridge/runs");
+const publishDir = (c: Ctx, id: string) => join(c.genDir, "runs", id);
+/** 샌드박스 안 Blender 가 쓸 수 있는 유일한 폴더. run.json, 스크립트, 점수는 이 폴더 밖(작업 폴더 바로 아래)에 있다 */
+const workDirOf = (dir: string) => join(dir, "work");
 
 /** 저장한 시트 주소를 파일 경로로. parseModelRequest 가 모양을 이미 검사했다 */
 export const sheetFile = (c: Ctx, url: string) => join(c.genDir, url.replace("/models/generated/", ""));
@@ -121,18 +129,103 @@ export function claimRunId(dir: string, now = Date.now()): string {
     }
   }
 }
+const SHEETS_PREFIX = "/models/generated/sheets/";
+const DEF_ID = /^[a-z][a-z0-9-]{1,40}$/;
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/**
+ * run.json 내용 검사. 이 파일은 한때 샌드박스 안 코드가 고칠 수 있었고, 지금도 디스크에서 읽은 값이라 믿지 않는다(보고서 H2).
+ * 요청한 id 와 같아야 하고, 경로로 쓰이는 값(id, sheet, 회차 파일 주소)은 모양과 폴더 안 여부를 매번 확인한다.
+ */
+export function parseRun(c: Ctx, id: string, raw: unknown): Run {
+  const bad = (why: string): never => {
+    throw new Error(`작업 기록이 망가졌어요(${why})`);
+  };
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return bad("모양");
+  const r = raw as Record<string, unknown>;
+  if (!isRunId(id) || r.id !== id) return bad("id");
+  if (typeof r.sheet !== "string" || !SHEET_URL.test(r.sheet)) return bad("sheet");
+  try {
+    resolveInside(sheetsDir(c), r.sheet.slice(SHEETS_PREFIX.length));
+  } catch {
+    return bad("sheet 위치");
+  }
+  if (typeof r.prompt !== "string") return bad("prompt");
+  if (!AGENTS.includes(r.agent as AgentId)) return bad("agent");
+  if (r.method !== "dsl" && r.method !== "bpy") return bad("method");
+  if (r.kind !== undefined && r.kind !== "icon" && r.kind !== "char") return bad("kind");
+  if (r.defId !== undefined && !(typeof r.defId === "string" && DEF_ID.test(r.defId))) return bad("defId");
+  if (r.colorNote !== undefined && typeof r.colorNote !== "string") return bad("colorNote");
+  if (r.stopped !== undefined && typeof r.stopped !== "string") return bad("stopped");
+  if (!isNum(r.createdAt)) return bad("createdAt");
+  if (!Array.isArray(r.rounds)) return bad("rounds");
+  const own = new RegExp(`^${runsUrl(id)}/r\\d+(-[a-z0-9]+)?\\.(png|glb)$`);
+  r.rounds.forEach((x: unknown, i) => {
+    const q = x as Record<string, unknown> | null;
+    if (typeof q !== "object" || q === null || q.n !== i) return bad(`회차 ${i}`);
+    const urls = [q.board, q.glb, ...(typeof q.views === "object" && q.views !== null ? Object.values(q.views) : [null])];
+    if (!urls.every((u) => typeof u === "string" && own.test(u))) return bad(`회차 ${i} 주소`);
+    if (!isNum(q.mean) || !Array.isArray(q.scores) || !q.scores.every(isNum) || !Array.isArray(q.notes) || !q.notes.every((t) => typeof t === "string")) return bad(`회차 ${i} 점수`);
+    if (q.total !== undefined && !isNum(q.total)) return bad(`회차 ${i} total`);
+  });
+  return r as unknown as Run;
+}
+
 export const readRun = (c: Ctx, id: string): Run => {
   if (!isRunId(id)) throw new Error("run 번호가 올바르지 않아요");
   const f = join(runsDir(c), id, "run.json");
   if (!existsSync(f)) throw new Error("없는 작업이에요");
-  return JSON.parse(readFileSync(f, "utf8")) as Run;
+  return parseRun(c, id, JSON.parse(readFileSync(f, "utf8")));
 };
-const saveRun = (c: Ctx, r: Run) => writeFileSync(join(runsDir(c), r.id, "run.json"), JSON.stringify(r, null, 2));
+const saveRun = (c: Ctx, r: Run) => {
+  if (!isRunId(r.id)) throw new Error("run 번호가 올바르지 않아요");
+  writeFileSync(join(runsDir(c), r.id, "run.json"), JSON.stringify(r, null, 2));
+};
 
-/** 쓰기는 작업 폴더 안에서만, 네트워크 막음. 비밀 폴더 읽기도 막음(macOS sandbox-exec) */
-export function sandboxProfile(workDir: string, home: string): string {
+/** 회차 결과(그림, glb)를 화면이 보는 폴더로 복사한다. 이 폴더는 브리지만 쓴다(샌드박스는 못 씀) */
+export function publishRound(c: Ctx, id: string, dir: string, n: number): void {
+  const pub = publishDir(c, id);
+  mkdirSync(pub, { recursive: true });
+  const re = new RegExp(`^r${n}(-[a-z0-9]+)?\\.(png|glb)$`);
+  for (const f of readdirSync(dir)) if (re.test(f)) copyFileSync(join(dir, f), join(pub, f));
+}
+
+const MAX_OUT_BYTES = 64 * 1024 * 1024;
+/**
+ * 샌드박스가 만든 결과를 작업 폴더 밖으로 옮긴다. 샌드박스 안 코드가 쓴 것은 믿지 않는다:
+ * 정해진 이름만, 심볼릭 링크 아님, 크기 한도, 매직 바이트(PNG, glTF)가 맞을 때만 복사한다.
+ */
+export function collectRoundFiles(work: string, dir: string, n: number, views: string[]): void {
+  const want = [...views.map((v) => ({ name: `r${n}-${v}.png`, magic: (b: Buffer) => isPng(b) })), { name: `r${n}.glb`, magic: (b: Buffer) => b.subarray(0, 4).toString("latin1") === "glTF" }];
+  for (const w of want) {
+    const from = join(work, w.name);
+    const st = existsSync(from) ? lstatSync(from) : null;
+    if (!st || !st.isFile() || st.isSymbolicLink()) throw new Error(`${w.name} 이 없거나 일반 파일이 아니에요`);
+    if (st.size > MAX_OUT_BYTES) throw new Error(`${w.name} 이 너무 커요`);
+    const buf = readFileSync(from);
+    if (!w.magic(buf)) throw new Error(`${w.name} 의 파일 형식이 맞지 않아요`);
+    writeFileSync(join(dir, w.name), buf);
+  }
+}
+
+/** 홈 폴더 안에서 읽기를 따로 막는 비밀 위치(홈 전체를 이미 막지만, 허용 폴더가 이 안에 들어와도 끝까지 막으려고 한 번 더) */
+const SECRET_HOME = [".ssh", ".aws", ".gnupg", ".config", ".codex", ".claude", ".claude.json", ".npmrc", ".yarnrc", ".netrc", ".docker", ".kube", ".gitconfig", ".git-credentials", ".zsh_history", ".bash_history", ".zshrc", ".zprofile", ".bashrc", ".env", "Library/Keychains", "Library/Cookies", "Library/Mail", "Library/Messages", "Library/Safari", "Library/LaunchAgents"];
+
+/**
+ * macOS sandbox-exec 프로필. 쓰기는 작업 폴더(workDir)와 임시 폴더뿐, 네트워크 막음.
+ * 읽기: 홈 폴더 안은 통째로 막고(보고서 H1: 예전엔 ~/.ssh 등 넷만 막아 ~/.codex/auth.json, ~/.npmrc 가 읽혔음), readDirs(레포 scripts, 하네스, 이 작업의 스크립트 폴더)와
+ * Blender 사용자 설정 폴더만 다시 연다. 홈 밖(/System, /Library, /opt, /Applications 등)은 Blender 와 파이썬이 쓰므로 그대로 연다.
+ * SBPL 은 뒤에 쓴 규칙이 이긴다. file-read-data 만 막아 stat 같은 메타 읽기는 열어 둠(경로 확인이 깨지지 않게).
+ * 한계: (allow default) 바탕이라 프로세스 실행과 mach 서비스가 열려 있다. open, osascript, launchctl 실행만 막았고,
+ * 완전한 해법은 (deny default) 바탕 허용 목록이다(Blender 실측이 필요해 아직 안 함, 설계는 docs/security-notes.md).
+ */
+export function sandboxProfile(workDir: string, home: string, readDirs: string[] = []): string {
+  if (!isAbsolute(home) || home === "/") throw new Error("홈 폴더 경로가 올바르지 않아요");
   const q = (p: string) => JSON.stringify(p);
-  return `(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (subpath ${q(workDir)}) (subpath "/private/var/folders") (subpath "/private/tmp") (subpath "/dev"))(deny file-read* (subpath ${q(`${home}/.ssh`)}) (subpath ${q(`${home}/.aws`)}) (subpath ${q(`${home}/.gnupg`)}) (subpath ${q(`${home}/.config`)}))`;
+  const allow = [workDir, ...readDirs.filter(Boolean), `${home}/Library/Application Support/Blender`].map((d) => `(subpath ${q(d)})`).join(" ");
+  const secrets = SECRET_HOME.map((n) => `(subpath ${q(`${home}/${n}`)})`).join(" ");
+  const noExec = ["/usr/bin/open", "/usr/bin/osascript", "/usr/bin/osacompile", "/bin/launchctl", "/usr/bin/sandbox-exec"].map((p) => `(literal ${q(p)})`).join(" ");
+  return `(version 1)(allow default)(deny network*)(deny file-write*)(allow file-write* (subpath ${q(workDir)}) (subpath "/private/var/folders") (subpath "/private/tmp") (subpath "/dev"))(deny file-read-data (subpath ${q(home)}))(allow file-read-data ${allow})(deny file-read* ${secrets})(deny process-exec ${noExec})`;
 }
 
 const harnessArgs = (c: Ctx): string[] => {
@@ -208,9 +301,21 @@ async function bpyRound(c: Ctx, r: Run, dir: string, n: number, note: string, mo
     const py = join(dir, `r${n}.py`);
     writeFileSync(py, script);
     setStage(`Blender 가 스크립트를 돌리는 중 (${n + 1}회차)`);
-    const profile = sandboxProfile(dir, process.env.HOME ?? "/nonexistent");
-    const out = await run("sandbox-exec", ["-p", profile, c.blender, "-b", "--python", join(c.root, "scripts/bpy_round.py"), "--", "--harness", c.harness, "--script", py, "--out", dir, "--name", `r${n}`, "--views", viewsOf(kind).map((v) => `${v.id}:${v.yaw}`).join(",")], { cwd: dir, timeoutMs: 240_000 });
-    if (out.stdout.includes("BPYDONE") && existsSync(join(dir, `r${n}-${viewsOf(kind).at(-1)!.id}.png`))) return;
+    // 샌드박스가 쓰는 곳은 work 폴더 하나. 시도마다 비운 새 폴더로 시작하고, 끝나면 검사한 결과만 밖으로 옮긴다
+    const work = workDirOf(dir);
+    rmSync(work, { recursive: true, force: true });
+    mkdirSync(work, { recursive: true });
+    const profile = sandboxProfile(work, process.env.HOME ?? "/nonexistent", [join(c.root, "scripts"), c.harness, dir, dirname(c.blender)]);
+    const out = await run("sandbox-exec", ["-p", profile, c.blender, "-b", "--python", join(c.root, "scripts/bpy_round.py"), "--", "--harness", c.harness, "--script", py, "--out", work, "--name", `r${n}`, "--views", viewsOf(kind).map((v) => `${v.id}:${v.yaw}`).join(",")], { cwd: work, timeoutMs: 240_000 });
+    if (out.stdout.includes("BPYDONE")) {
+      try {
+        collectRoundFiles(work, dir, n, viewsOf(kind).map((v) => v.id));
+        rmSync(work, { recursive: true, force: true });
+        return;
+      } catch (e) {
+        noteOut.push(`결과 파일 검사에 걸림: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     err = tail(`${out.stdout.split("\n").filter((l) => /Error|Traceback|File "model.py"|BPYFAIL|line \d+/.test(l)).join("\n")}\n${out.stderr}`);
     noteOut.push(`스크립트 실행 실패: ${err.slice(-200)}`);
   }
@@ -278,6 +383,7 @@ export async function modelRun(c: Ctx, req: ModelRequest, runId: string | undefi
     const { round } = scoreRound(c, r, dir, n);
     round.notes = notes;
     round.model = req.model;
+    publishRound(c, r.id, dir, n);
     r.rounds.push(round);
     r.stopped = undefined;
     saveRun(c, r);

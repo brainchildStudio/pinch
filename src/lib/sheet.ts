@@ -417,7 +417,7 @@ export function parseModelName(v: unknown): string {
 
 export type ModelRequest = { agent: 'claude' | 'codex'; kind: Kind; model: string; prompt: string; method: Method; sheet: string; rounds: number; target: number; colorTarget: number; note: string }
 
-const SHEET_URL = /^\/models\/generated\/sheets\/[\w-]+\/[\w-]+\.png$/
+export const SHEET_URL = /^\/models\/generated\/sheets\/[\w-]+\/[\w-]+\.png$/
 
 /** 모델링 요청 검사. sheet 는 브리지가 저장한 시트 주소만 */
 export function parseModelRequest(body: unknown): ModelRequest {
@@ -438,13 +438,54 @@ export function parseModelRequest(body: unknown): ModelRequest {
   return { agent: b.agent, kind, model: parseModelName(b.model), prompt, method: b.method, sheet: b.sheet, rounds, target, colorTarget, note }
 }
 
-/** 에이전트가 쓴 Blender 파이썬을 돌리기 전 검사. 파일, 프로세스, 네트워크를 건드리는 글은 막는다(실행도 샌드박스 안에서만) */
-const FORBIDDEN = [/\bimport\s+(os|sys|subprocess|socket|shutil|pathlib|urllib|requests|http|ctypes|importlib|pickle|webbrowser)\b/, /\bfrom\s+(os|sys|subprocess|socket|shutil|pathlib|urllib|http|ctypes|importlib)\b/, /\b__import__\b/, /\bopen\s*\(/, /\beval\s*\(/, /\bexec\s*\(/, /\bcompile\s*\(/, /\bbpy\.ops\.(wm|export_scene|import_scene|render|script|preferences)\b/, /\bbpy\.(data\.libraries|app\.handlers|utils\.load)/, /\bbpy\.context\.preferences\b/, /\bgetattr\s*\(\s*bpy/]
+/**
+ * 에이전트가 쓴 Blender 파이썬을 돌리기 전 검사.
+ * 이 검사는 문자열 규칙이라 파이썬을 아는 사람이 마음먹으면 돌아갈 수 있다(보안 보고서 H1 우회 9종은 아래에서 막지만 같은 종류가 더 있을 수 있다).
+ * 진짜 방어선은 실행 쪽 샌드박스(server/sheetflow.ts sandboxProfile)다. 여기서는 흔한 실수와 쉬운 우회를 일찍 걸러 에이전트에게 고쳐 쓰게 하는 데 목적이 있다.
+ * 방침은 허용 목록: import 는 아래 모듈만, bpy.ops 는 아래 이름공간만 쓴다.
+ */
+export const BPY_IMPORT_OK = ['bpy', 'bmesh', 'math', 'mathutils']
+export const BPY_OPS_OK = ['mesh', 'object', 'curve', 'surface', 'transform', 'material', 'collection']
+const FORBIDDEN = [
+  /\bimport\s+(os|sys|subprocess|socket|shutil|pathlib|urllib|requests|http|ctypes|importlib|pickle|webbrowser)\b/,
+  /\bfrom\s+(os|sys|subprocess|socket|shutil|pathlib|urllib|http|ctypes|importlib)\b/,
+  /\b__(?!(name|main)__\b)\w+__/, // __import__, __builtins__, __class__, __subclasses__ ... 던더 전부(if __name__ == "__main__" 만 봐줌)
+  /\bbuiltins\b/,
+  /\b(getattr|setattr|delattr|globals|locals|vars|breakpoint|input)\s*\(/,
+  /\b(open|eval|exec|compile|execfile)\s*\(/,
+  /\bexecfile\b/,
+  /\b(FileIO|BufferedReader|BufferedWriter|TextIOWrapper)\b/,
+  /\.(os|sys|io|subprocess|builtins|importlib|shutil|socket|ctypes|pathlib)\b/, // bpy.utils.os 처럼 bpy 가 들고 있는 모듈로 돌아가기
+  /\.(texts|as_module|load|reload|save|save_render|write|unpack|filepath|driver_add|expression)\b/, // 텍스트 블록 실행, 파일 읽기와 쓰기, 드라이버 식
+  /\bbpy\s*\.\s*(utils|app|msgbus)\b/,
+  /\bbpy\s*\.\s*context\s*\.\s*preferences\b/,
+  /\bbpy\s*\.\s*data\s*\.\s*libraries\b/,
+]
+/** import 문이 부르는 최상위 모듈 이름들(줄 잇기, 콤마, as, from 모두). 읽을 수 없는 꼴은 이름 대신 원문을 돌려 허용 목록에 못 들게 한다 */
+export function importedModules(src: string): string[] {
+  const flat = src.replace(/\\\r?\n/g, ' ')
+  const mods: string[] = []
+  const rest = flat.replace(/\bfrom\s+([\w.]+)\s+import\b/g, (_m, mod: string) => {
+    mods.push(mod)
+    return ' '
+  })
+  for (const m of rest.matchAll(/\bimport\b([^\n;]*)/g)) {
+    for (const item of m[1].split(',')) {
+      const name = item.trim().split(/\s+as\s+/)[0].trim()
+      if (name) mods.push(name)
+    }
+  }
+  return mods.map((x) => (/^[A-Za-z_]\w*(\.\w+)*$/.test(x) ? x.split('.')[0] : x))
+}
 export function checkBpyScript(src: string): string[] {
   const out: string[] = []
   if (!src.trim()) return ['스크립트가 비었어요']
   if (src.length > 40_000) out.push('스크립트가 너무 길어요')
   for (const re of FORBIDDEN) if (re.test(src)) out.push(`쓸 수 없는 코드가 있어요: ${re.source.slice(0, 40)}`)
+  for (const m of importedModules(src)) if (!BPY_IMPORT_OK.includes(m)) out.push(`쓸 수 없는 import 예요: ${m.slice(0, 30)}`)
+  // bpy.ops 는 도형 만들기 이름공간만. 별칭(o = bpy.ops, from bpy import ops)과 그 밖 이름공간(wm, export_scene, script ...)을 막는다
+  const ops = new RegExp(`\\bbpy\\s*\\.\\s*ops\\b(?!\\s*\\.\\s*(${BPY_OPS_OK.join('|')})\\s*\\.)`)
+  if (ops.test(src) || /\bops\b/.test(src.replace(/\bbpy\s*\.\s*ops\b/g, ''))) out.push('bpy.ops 는 mesh, object, curve, surface, transform, material, collection 만 쓸 수 있어요')
   return out
 }
 
