@@ -14,6 +14,9 @@ import { readGenerated, removeGenerated } from "./generated.ts";
 import type { SceneState } from "../src/lib/scene.ts";
 import { HQ_DIR, exclusive, renderHq } from "./hq.ts";
 import { parseHqRequest } from "../src/lib/render-config.ts";
+import { missingTools, renderStickers, stickerDir, stickerFile, toolPaths } from "./stickers.ts";
+import { parseStickerRequest } from "../src/lib/sticker.ts";
+import { defaultPresets, listPresets, readPreset } from "./presets.ts";
 import { DEFAULT_APP_PORT, guardRequest, originAllowed } from "./guard.ts";
 import { bestOf, drawSheets, finishRun, isRunId, modelRun, readRun, saveUpload, type Ctx } from "./sheetflow.ts";
 import { parseModelRequest, parseSheetRequest } from "../src/lib/sheet.ts";
@@ -37,7 +40,7 @@ writeFileSync(tokenFile, TOKEN, { mode: 0o600 });
 process.on("exit", () => rmSync(tokenFile, { force: true }));
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => process.exit(0));
 
-type Job = { id: string; kind: "scene" | "icon" | "hq" | "sheet" | "model"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string; startedAt: number };
+type Job = { id: string; kind: "scene" | "icon" | "hq" | "sheet" | "model" | "sticker"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string; startedAt: number };
 const jobs = new Map<string, Job>();
 let seq = 0;
 
@@ -271,6 +274,9 @@ async function convertLoop() {
 void convertLoop();
 
 const hqLock = exclusive();
+const stickerLock = exclusive();
+const STICKER_BASE = join(root, ".bridge/stickers");
+const PRESETS = resolve(defaultPresets());
 const flow: Ctx = { blender: BLENDER, harness: HARNESS, root, genDir };
 const modelLock = exclusive();
 
@@ -313,7 +319,7 @@ createServer(async (req, res) => {
   const origin = req.headers.origin ?? "";
   if (originAllowed(origin, APP_PORT)) {
     res.setHeader("access-control-allow-origin", origin);
-    res.setHeader("access-control-allow-headers", "content-type, x-pinch-hq, x-pinch-token");
+    res.setHeader("access-control-allow-headers", "content-type, x-pinch-hq, x-pinch-sticker, x-pinch-token");
     res.setHeader("access-control-allow-methods", "GET, POST, DELETE, OPTIONS");
   }
   const rejected = guardRequest(req, PORT, { appPort: APP_PORT, token: TOKEN });
@@ -323,7 +329,7 @@ createServer(async (req, res) => {
   try {
     if (req.method === "GET" && url.pathname === "/api/health") {
       const [claude, codex] = await Promise.all([isInstalled("claude"), isInstalled("codex")]);
-      return send(res, 200, { ok: true, agents: { claude, codex }, blender: existsSync(BLENDER), harness: !!HARNESS && existsSync(join(HARNESS, "tools/clay/blender/clay_build.py")), sandbox: existsSync("/usr/bin/sandbox-exec") });
+      return send(res, 200, { ok: true, agents: { claude, codex }, blender: existsSync(BLENDER), harness: !!HARNESS && existsSync(join(HARNESS, "tools/clay/blender/clay_build.py")), sandbox: existsSync("/usr/bin/sandbox-exec"), sticker: missingTools(toolPaths(BLENDER)).length === 0 });
     }
     if (req.method === "GET" && url.pathname === "/api/inbox") {
       ensureInbox(INBOX);
@@ -369,6 +375,51 @@ createServer(async (req, res) => {
       const file = join(HQ_DIR, url.pathname.slice("/api/hq/".length));
       if (!existsSync(file)) return send(res, 404, { error: "gone" });
       res.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
+      return void res.end(readFileSync(file));
+    }
+    if (req.method === "GET" && url.pathname === "/api/presets") return send(res, 200, { dir: PRESETS, files: listPresets(PRESETS) });
+    if (req.method === "GET" && url.pathname === "/api/presets/file") {
+      const text = readPreset(PRESETS, url.searchParams.get("name") ?? "");
+      if (text === null) return send(res, 404, { error: "폴더에 없는 프리셋이에요" });
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+      return void res.end(text);
+    }
+    if (req.method === "POST" && url.pathname === "/api/sticker") {
+      // 본문은 모델 glb(비어 있으면 같은 판으로 이미 올린 것을 씀), 요청은 x-pinch-sticker 헤더(JSON, URL 인코딩)
+      let sr;
+      try {
+        sr = parseStickerRequest(JSON.parse(decodeURIComponent(String(req.headers["x-pinch-sticker"] ?? ""))));
+      } catch (e) {
+        return send(res, 400, { error: `bad:${e instanceof Error ? e.message : String(e)}` });
+      }
+      const tools = toolPaths(BLENDER);
+      const missing = missingTools(tools);
+      if (missing.length) return send(res, 400, { error: `notool:${missing.join(",")}` });
+      const dir = stickerDir(STICKER_BASE, sr.pack, sr.version);
+      const model = join(dir, "model.glb");
+      const glb = await readBinary(req, 200 * 1024 * 1024);
+      if (glb.length) {
+        if (glb.length < 20 || glb.subarray(0, 4).toString() !== "glTF") return send(res, 400, { error: "bad:glb" });
+      } else if (!existsSync(model)) return send(res, 400, { error: "bad:nomodel" });
+      const release = stickerLock();
+      if (!release) return send(res, 409, { error: "busy" });
+      if (glb.length) {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(model, glb);
+      }
+      const job = startJob("sticker", async (s) => {
+        try {
+          return await renderStickers({ tools, script: join(root, "scripts/sticker_render.py"), dir, req: sr, onStage: s });
+        } finally {
+          release();
+        }
+      });
+      return send(res, 202, { id: job.id });
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/api/sticker/")) {
+      const file = stickerFile(STICKER_BASE, url.pathname);
+      if (!file || !existsSync(file)) return send(res, 404, { error: "gone" });
+      res.writeHead(200, { "content-type": "image/webp", "cache-control": "no-store" });
       return void res.end(readFileSync(file));
     }
     if (req.method === "GET" && url.pathname.startsWith("/api/jobs/")) {

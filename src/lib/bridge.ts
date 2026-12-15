@@ -3,6 +3,7 @@ import { t } from "../i18n/index.ts";
 import type { HqRequest } from "./render-config.ts";
 import type { StepId } from "./aiplan.ts";
 import type { SceneState } from "./scene.ts";
+import type { Crop, StickerRequest } from "./sticker.ts";
 
 export const BRIDGE = `http://127.0.0.1:${import.meta.env?.VITE_BRIDGE_PORT ?? 8787}`;
 
@@ -27,8 +28,8 @@ export async function bfetch(path: string, init: RequestInit = {}): Promise<Resp
   return res.status === 403 ? send(true) : res;
 }
 export type AgentId = "claude" | "codex";
-export type Health = { ok: true; agents: Record<AgentId, boolean>; blender: boolean; harness: boolean; sandbox?: boolean };
-export type Job = { id: string; kind: "scene" | "icon" | "hq" | "sheet" | "model"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string };
+export type Health = { ok: true; agents: Record<AgentId, boolean>; blender: boolean; harness: boolean; sandbox?: boolean; sticker?: boolean };
+export type Job = { id: string; kind: "scene" | "icon" | "hq" | "sheet" | "model" | "sticker"; status: "running" | "done" | "error"; stage: string; step?: StepId; result?: unknown; error?: string };
 
 export async function health(): Promise<Health | null> {
   try {
@@ -155,3 +156,38 @@ export async function getRun(id: string): Promise<Run | null> {
 }
 /** 고른 회차를 자산으로 넣는다 */
 export const startFinish = (runId: string, round: number, existingIds: string[]) => post('/api/model/finish', { runId, round, existingIds })
+
+// ---- 캐릭터 팩: 스티커 뽑기와 감정 프리셋 ----
+export type StickerCell = { id: string; ok: boolean; kb?: number; kbStill?: number; error?: string };
+export type StickerResult = { cells: StickerCell[]; crop?: Crop };
+
+/** 스티커 렌더를 시작한다. glb 를 비우면 같은 판으로 이미 올린 모델을 쓴다. 이미 돌고 있으면 error "busy" */
+export async function startSticker(req: StickerRequest, glb?: ArrayBuffer): Promise<string> {
+  const res = await bfetch('/api/sticker', { method: "POST", headers: { "content-type": "application/octet-stream", "x-pinch-sticker": encodeURIComponent(JSON.stringify(req)) }, body: glb ?? new ArrayBuffer(0) });
+  const json = (await res.json()) as { id?: string; error?: string };
+  if (!res.ok || !json.id) throw new Error(json.error ?? `bridge ${res.status}`);
+  return json.id;
+}
+
+/** 칸 하나의 결과 webp 를 받는다 */
+export async function fetchSticker(pack: string, version: number, id: string, kind: "motion" | "still"): Promise<Blob> {
+  const res = await bfetch(`/api/sticker/${pack}/${version}/${id}/${kind}.webp`);
+  if (!res.ok) throw new Error(`bridge ${res.status}`);
+  return res.blob();
+}
+
+/** 프리셋 폴더의 파일 이름들. 브리지가 꺼져 있으면 null */
+export async function listPresetFiles(): Promise<{ dir: string; files: string[] } | null> {
+  try {
+    const res = await bfetch('/api/presets');
+    return res.ok ? ((await res.json()) as { dir: string; files: string[] }) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchPresetFile(name: string): Promise<string> {
+  const res = await bfetch(`/api/presets/file?name=${encodeURIComponent(name)}`);
+  if (!res.ok) throw new Error(`bridge ${res.status}`);
+  return res.text();
+}
