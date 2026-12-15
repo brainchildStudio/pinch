@@ -323,6 +323,13 @@
   font-size: var(--fs-sm);
   line-height: 18px;
 }
+.k-w3 .k3-aifocus img {
+  max-width: min(88%, 720px);
+  max-height: 62%;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #fff;
+}
 .k-w3 .k3-empty .k-btn {
   margin-top: 6px;
 }

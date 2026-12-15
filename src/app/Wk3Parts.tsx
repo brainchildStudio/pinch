@@ -8,7 +8,7 @@ import type { Check } from '../lib/checks.ts'
 import type { SceneState } from '../lib/scene.ts'
 import { Icon, type IconName } from './icons'
 import { Button, Dot, Seg, Switch } from './kit'
-import { SheetFlow } from './SheetFlow'
+import { SheetFlow, type AiFocus } from './SheetFlow'
 
 /** 접을 수 있는 구역 */
 export function Sec({ title, icon, right, children, open: init = true, target }: { title: string; icon?: IconName; right?: ReactNode; children: ReactNode; open?: boolean; target?: string }) {
@@ -102,10 +102,13 @@ export interface AiPaneProps {
   onIconCreated: (asset: Asset) => void
   /** 후보 하나를 화면(뷰포트)에 임시로 띄운다. 형태 확인 토글을 그대로 쓸 수 있다 */
   onPreviewCandidate: (asset: Asset) => void
+  /** 시트 흐름에서 만드는 중인 대상(아트보드 가운데에 둠) */
+  onFocus?: (focus: AiFocus | null) => void
+  onExit?: () => void
 }
 
 /** AI 탭. 같은 컴퓨터의 연결 프로그램이 켜져 있을 때만 쓴다. 꺼져 있으면 있는 그대로 알린다 */
-export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCreated, onPreviewCandidate }: AiPaneProps) {
+export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCreated, onPreviewCandidate, onFocus, onExit }: AiPaneProps) {
   const [agent, setAgent] = useState<AgentId>('claude')
   const [mode, setMode] = useState<'sheet' | 'scene' | 'icon'>('sheet')
   const [style, setStyle] = useState<IconStyle>('clay')
@@ -295,7 +298,7 @@ export function AiPane({ state, assets, onApply, health: h, onRecheck, onIconCre
       {mode === 'sheet' && off ? (
         offNote
       ) : mode === 'sheet' ? (
-        <SheetFlow agent={agent} assetIds={assets.map((x) => x.id)} health={h} onIconCreated={onIconCreated} onPreview={onPreviewCandidate} />
+        <SheetFlow agent={agent} assetIds={assets.map((x) => x.id)} health={h} onIconCreated={onIconCreated} onPreview={onPreviewCandidate} onFocus={onFocus} onExit={onExit} />
       ) : (
         <>
       {mode === 'icon' && h && !iconOk && <p className="k-note">{t('p.noBlender')}</p>}

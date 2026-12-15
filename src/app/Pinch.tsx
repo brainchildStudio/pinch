@@ -24,6 +24,8 @@ import './lib.css'
 import { Icon } from './icons'
 import { Button, Dot, Panel, StatusBar, StatusItem, StatusSep, sevOfScore } from './kit'
 import { AiPane, CheckList, Num, Sec, useBridge } from './Wk3Parts'
+import type { AiFocus } from './SheetFlow'
+import { FreshImg } from './FreshImg'
 import { actionTargets, type Target } from '../lib/aiplan.ts'
 import { HqRender } from './HqRender'
 import { LibraryPane, SetLock, VersionsPane } from './Library'
@@ -281,6 +283,13 @@ function Workbench() {
   const url = urlFor(viewItem)
   const cur = useRef({ state, url, override: false })
   cur.current = { state, url, override: !!override }
+  // AI 시트 흐름에서 만드는 중인 대상. 있으면 아트보드가 그것을 보여 준다
+  const [aiFocus, setAiFocus] = useState<AiFocus | null>(null)
+  const aiBefore = useRef<string | null>(null)
+  const onAiFocus = useCallback((f: AiFocus | null) => {
+    if (f && aiBefore.current === null) aiBefore.current = cur.current.state.assetId
+    setAiFocus(f)
+  }, [])
   /** 캐릭터(가져온 파일, 세트 아이콘 포함)만 재질 결을 런타임으로 바꾼다. 기본 아이콘은 결별 파일 */
   const charFinish = viewItem && runtimeLook(viewItem) ? state.charFinish : null
   const flash = (msg: string) => {
@@ -949,7 +958,15 @@ function Workbench() {
 
         <main data-ai-target="any" className={`k-panel k3-center ${drop ? 'is-drop' : ''}`} aria-label={t('w3.view')} data-drop={t('w3.dropHere')} onDragOver={(e) => (e.preventDefault(), setDrop(true))} onDragLeave={() => setDrop(false)} onDrop={onDrop}>
           <div className="k3-meta">
-            {asset ? (
+            {aiFocus ? (
+              <>
+                <span>
+                  <Dot sev="warn" />
+                  <b>{aiFocus.name}</b>
+                  {aiFocus.status ?? t('s.focusWaiting')}
+                </span>
+              </>
+            ) : asset ? (
               <>
                 <span>
                   <Dot sev={sev} />
@@ -980,7 +997,13 @@ function Workbench() {
             onLoadError={() => setLoadFail(state.assetId)}
             inspect={override ? NO_INSPECT : inspect}
             overlay={
-              loaded && (!asset || loadFail) ? (
+              aiFocus ? (
+                <div className="k3-empty k3-aifocus" data-testid="ai-focus">
+                  {aiFocus.image ? <FreshImg src={aiFocus.image} alt={t('s.focusSheet', { name: aiFocus.name })} /> : <span className="k3-eglyph"><Icon name="cube" /></span>}
+                  <b>{aiFocus.name}</b>
+                  <p>{aiFocus.status ?? (aiFocus.image ? t('s.focusReady') : t('s.focusPick'))}</p>
+                </div>
+              ) : loaded && (!asset || loadFail) ? (
                 <div className="k3-empty" data-testid="empty-3d">
                   <span className="k3-eglyph">
                     <Icon name="cube" />
@@ -1005,7 +1028,7 @@ function Workbench() {
               ) : undefined
             }
           />
-          {asset && !loadFail && !override && <ViewGizmo state={viewState} onChange={onChange} onPreview={setTween} />}
+          {asset && !loadFail && !override && !aiFocus && <ViewGizmo state={viewState} onChange={onChange} onPreview={setTween} />}
           <div className="k3-vtool" role="toolbar" aria-label={t('w3.tools')}>
             <button type="button" className="t k-m" aria-label={t('w3.zoomIn')} onClick={() => onChange({ distance: Math.max(LIMITS.distance.min, state.distance - 0.5) })}>
               +
@@ -1236,6 +1259,7 @@ function Workbench() {
                 health={bridge}
                 onRecheck={recheck}
                 onIconCreated={(a) => {
+                  aiBefore.current = null
                   setAssets((l) => [...l, a])
                   setKind('icon')
                   onChange({ assetId: a.id })
@@ -1245,6 +1269,12 @@ function Workbench() {
                   setAssets((l) => (l.some((x) => x.id === a.id) ? l : [...l, a]))
                   setKind('icon')
                   onChange({ assetId: a.id })
+                }}
+                onFocus={onAiFocus}
+                onExit={() => {
+                  const prev = aiBefore.current
+                  aiBefore.current = null
+                  if (prev !== null && assets.some((x) => x.id === prev)) onChange({ assetId: prev })
                 }}
               />
             </div>
