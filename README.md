@@ -24,9 +24,10 @@ pnpm dev      # 화면 http://localhost:5173
 pnpm bridge   # AI 브리지 http://127.0.0.1:8787 (AI 패널을 쓸 때만)
 ```
 
-브리지는 로컬 `claude -p` 와 `codex exec` 를 띄운다. API 키는 쓰지 않는다. 시트 흐름과 새 아이콘은 Blender 헤드리스(`/opt/homebrew/bin/blender`)와 하네스 빌더가 필요하다. bpy 직접 방식은 macOS `sandbox-exec` 안에서만 돈다(작업 폴더 밖 쓰기와 네트워크 막음).
-환경변수: `HARNESS`(하네스 레포 위치, 새 아이콘 생성에 필수), `BLENDER`, `BRIDGE_PORT`.
-브리지는 Host 가 `127.0.0.1:포트` 나 `localhost:포트` 인 요청만, Origin 은 localhost 나 127.0.0.1 만 받고, POST 는 `application/json` 이나 `application/octet-stream` 만 받는다.
+브리지는 로컬 `claude -p` 와 `codex exec` 를 띄운다. API 키는 쓰지 않는다. 시트 흐름과 새 아이콘은 Blender 헤드리스(`/opt/homebrew/bin/blender`)와 하네스 빌더가 필요하다. bpy 직접 방식은 macOS `sandbox-exec` 안에서만 돈다(네트워크 막음, 쓰기는 작업 폴더 `.bridge/runs/<id>/work` 하나, 홈 폴더 읽기는 막고 레포 `scripts/`·하네스·그 작업 폴더만 열어 둠). 작업 기록과 스크립트는 `public/` 밖 `.bridge/runs/` 에 두고, 화면이 보는 그림과 glb 만 회차가 끝날 때 검사해 `public/models/generated/runs/` 로 복사한다.
+환경변수: `HARNESS`(하네스 레포 위치, 새 아이콘 생성에 필수), `BLENDER`, `BRIDGE_PORT`, `PINCH_APP_PORT`(화면 포트, 기본 5173. 화면을 다른 포트로 띄우면 브리지에도 같은 값을 준다. 예: `PINCH_APP_PORT=5199 pnpm bridge`), `VITE_BRIDGE_PORT`(화면과 dev 서버가 부르는 브리지 포트).
+브리지는 Host 가 `127.0.0.1:포트` 나 `localhost:포트` 인 요청만, Origin 은 앱 주소(`http://localhost:5173`, `http://127.0.0.1:5173`)만 받고, POST 는 `application/json` 이나 `application/octet-stream` 만 받는다. 같은 PC 의 다른 포트 페이지는 거부한다.
+브리지는 켤 때마다 무작위 토큰을 만들어 `.bridge/token-<포트>`(권한 600)에 쓰고, 모든 요청이 `x-pinch-token` 헤더로 보내야 한다. 토큰은 `pnpm dev` 서버가 앱 페이지에만 건넨다(`/__pinch/token`, 같은 Origin 의 fetch 만). 그래서 화면은 `pnpm dev`(또는 `vite preview`)로 열어야 브리지를 쓸 수 있고, 브리지를 다시 켜면 화면이 새 토큰을 알아서 받는다. 브리지를 직접 `curl` 로 부를 때는 `-H "x-pinch-token: $(cat .bridge/token-8787)"` 를 붙인다.
 
 ## 확인
 
