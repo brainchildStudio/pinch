@@ -1,5 +1,5 @@
 // 하네스의 클레이 아이콘 12개를 결별 .glb 와 썸네일로 내보낸다. 결과는 public/models/icons/ 와 public/models/icons.json.
-// 사용: HARNESS=<하네스 레포 위치> pnpm icons   (HARNESS 필수)
+// 사용: HARNESS=<Fettle 레포 위치> pnpm icons   (HARNESS 필수)
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -12,7 +12,7 @@ if (process.env.FORCE !== "1") {
 
 const HARNESS = process.env.HARNESS;
 if (!HARNESS) {
-  console.error("HARNESS 환경변수가 필요해요. 하네스 레포 위치를 지정해 주세요 (예: FORCE=1 HARNESS=/path/to/ai-design-harness pnpm icons)");
+  console.error("HARNESS 환경변수가 필요해요. Fettle 레포 위치를 지정해 주세요 (예: FORCE=1 HARNESS=/path/to/fettle pnpm icons)");
   process.exit(1);
 }
 const BLENDER = process.env.BLENDER ?? "/opt/homebrew/bin/blender";

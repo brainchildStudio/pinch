@@ -230,7 +230,7 @@ export function sandboxProfile(workDir: string, home: string, readDirs: string[]
 }
 
 const harnessArgs = (c: Ctx): string[] => {
-  if (!c.harness) throw new Error("HARNESS 환경변수가 필요해요. 하네스 레포 위치를 지정해 주세요 (예: HARNESS=/path/to/ai-design-harness pnpm bridge)");
+  if (!c.harness) throw new Error("HARNESS 환경변수가 필요해요. Fettle 레포 위치를 지정해 주세요 (예: HARNESS=/path/to/fettle pnpm bridge)");
   return ["--harness", c.harness];
 };
 

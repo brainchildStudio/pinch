@@ -24,8 +24,8 @@ pnpm dev      # 화면 http://localhost:5173
 pnpm bridge   # AI 브리지 http://127.0.0.1:8787 (AI 패널을 쓸 때만)
 ```
 
-브리지는 로컬 `claude -p` 와 `codex exec` 를 띄운다. API 키는 쓰지 않는다. 시트 흐름과 새 아이콘은 Blender 헤드리스(`/opt/homebrew/bin/blender`)와 하네스 빌더가 필요하다. bpy 직접 방식은 macOS `sandbox-exec` 안에서만 돈다(네트워크 막음, 쓰기는 작업 폴더 `.bridge/runs/<id>/work` 하나, 홈 폴더 읽기는 막고 레포 `scripts/`·하네스·그 작업 폴더만 열어 둠). 작업 기록과 스크립트는 `public/` 밖 `.bridge/runs/` 에 두고, 화면이 보는 그림과 glb 만 회차가 끝날 때 검사해 `public/models/generated/runs/` 로 복사한다.
-환경변수: `HARNESS`(하네스 레포 위치, 새 아이콘 생성에 필수), `BLENDER`, `BRIDGE_PORT`, `PINCH_APP_PORT`(화면 포트, 기본 5173. 화면을 다른 포트로 띄우면 브리지에도 같은 값을 준다. 예: `PINCH_APP_PORT=5199 pnpm bridge`), `VITE_BRIDGE_PORT`(화면과 dev 서버가 부르는 브리지 포트).
+브리지는 로컬 `claude -p` 와 `codex exec` 를 띄운다. API 키는 쓰지 않는다. 시트 흐름과 새 아이콘은 Blender 헤드리스(`/opt/homebrew/bin/blender`)와 Fettle 빌더가 필요하다. bpy 직접 방식은 macOS `sandbox-exec` 안에서만 돈다(네트워크 막음, 쓰기는 작업 폴더 `.bridge/runs/<id>/work` 하나, 홈 폴더 읽기는 막고 레포 `scripts/`·하네스·그 작업 폴더만 열어 둠). 작업 기록과 스크립트는 `public/` 밖 `.bridge/runs/` 에 두고, 화면이 보는 그림과 glb 만 회차가 끝날 때 검사해 `public/models/generated/runs/` 로 복사한다.
+환경변수: `HARNESS`(Fettle 레포 위치, 새 아이콘 생성에 필수), `BLENDER`, `BRIDGE_PORT`, `PINCH_APP_PORT`(화면 포트, 기본 5173. 화면을 다른 포트로 띄우면 브리지에도 같은 값을 준다. 예: `PINCH_APP_PORT=5199 pnpm bridge`), `VITE_BRIDGE_PORT`(화면과 dev 서버가 부르는 브리지 포트).
 브리지는 Host 가 `127.0.0.1:포트` 나 `localhost:포트` 인 요청만, Origin 은 앱 주소(`http://localhost:5173`, `http://127.0.0.1:5173`)만 받고, POST 는 `application/json` 이나 `application/octet-stream` 만 받는다. 같은 PC 의 다른 포트 페이지는 거부한다.
 브리지는 켤 때마다 무작위 토큰을 만들어 `.bridge/token-<포트>`(권한 600)에 쓰고, 모든 요청이 `x-pinch-token` 헤더로 보내야 한다. 토큰은 `pnpm dev` 서버가 앱 페이지에만 건넨다(`/__pinch/token`, 같은 Origin 의 fetch 만). 그래서 화면은 `pnpm dev`(또는 `vite preview`)로 열어야 브리지를 쓸 수 있고, 브리지를 다시 켜면 화면이 새 토큰을 알아서 받는다. 브리지를 직접 `curl` 로 부를 때는 `-H "x-pinch-token: $(cat .bridge/token-8787)"` 를 붙인다.
 
@@ -55,9 +55,9 @@ node e2e/edit.ts             # 되돌리기, 팬, 일괄 zip, 재질 결, 애니
 | `scripts/shape_tools.py` | bpy 회차가 쓰는 도형 도구(ball, rbox, puff 등). icons-3d 의 common.py 사본 |
 | `scripts/import-icons3d.ts` | icons-3d 세트 아이콘을 `public/models/icons3d/` 로 들여옴 |
 | `server/` | 브리지(`index.ts`), 에이전트 실행(`agents.ts`), 프롬프트(`prompts.ts`), 생성 아이콘 삭제(`generated.ts`) |
-| `scripts/export-icons.ts` | 하네스 아이콘 12개를 결별 .glb 로 내보냄 (`pnpm icons`) |
-| `scripts/blender_export.py` | 하네스 `clay_build.py` 를 exec 로 불러 .glb 생성. 하네스는 읽기만 함 |
+| `scripts/export-icons.ts` | Fettle 아이콘 12개를 결별 .glb 로 내보냄 (`pnpm icons`) |
+| `scripts/blender_export.py` | Fettle `clay_build.py` 를 exec 로 불러 .glb 생성. Fettle 은 읽기만 함 |
 | `scripts/make-thumbs.ts` | 캐릭터 썸네일 (`pnpm thumbs`) |
 | `public/models/` | 캐릭터 5 + 아이콘 12 x 3결. AI 로 만든 것은 `generated/`(gitignore) |
 
-색과 글꼴은 `src/tokens.css`(하네스 개인 프리셋 토큰)에만 둔다.
+색과 글꼴은 `src/tokens.css`(Fettle 개인 프리셋 토큰)에만 둔다.

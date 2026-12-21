@@ -63,6 +63,7 @@ html[lang=ko] .hero h1{font-size:clamp(36px,4.3vw,62px)}
 .hero h1 em{font-style:normal;color:var(--acc-ink)}
 .hero .sub{max-width:500px;margin-top:22px;font-size:clamp(16px,1.25vw,18px);color:var(--ink2);line-height:1.6}
 .hero .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:32px}
+.hero .note.req{margin-top:6px}
 .hero .note{margin-top:22px;font-size:13.5px;color:var(--ink3)}
 .stage{position:relative;z-index:2;height:clamp(400px,37vw,520px);border-radius:var(--r3);background:var(--stage);border:1px solid var(--line);box-shadow:var(--shadow2);overflow:hidden}
 .hill{position:absolute;left:50%;bottom:116px;width:44%;height:30px;transform:translateX(-50%);border-radius:50%;border:1px solid var(--line2);background:var(--floor)}
@@ -535,7 +536,7 @@ header.nav .mk{width:34px;height:34px}
     <button type="button" data-lang="en" aria-pressed="true">EN</button>
     <button type="button" data-lang="ko" aria-pressed="false">KO</button>
   </div>
-  <a class="btn sm" href="#" data-t="open"></a>
+  <a class="btn sm" href="https://www.brainchild.studio/docs/works/pinch-install.md" data-doc data-t="open"></a>
 </header>
 
 <main id="top">
@@ -546,10 +547,11 @@ header.nav .mk{width:34px;height:34px}
     <h1 data-t="h1"></h1>
     <p class="sub" data-t="sub"></p>
     <div class="cta">
-      <a class="btn" href="#" data-t="open"></a>
+      <a class="btn" href="https://www.brainchild.studio/docs/works/pinch-install.md" data-doc data-t="open"></a>
       <a class="btn soft" href="#make" data-t="cta2"></a>
     </div>
     <p class="note" data-t="note"></p>
+    <p class="note req" data-t="req"></p>
   </div>
   <div class="stage">
     <div class="hill"></div>
@@ -808,7 +810,7 @@ header.nav .mk{width:34px;height:34px}
       <i class="dot" style="width:220px;height:220px;right:-40px;bottom:-60px"></i>
       <h2 data-t="g_h"></h2>
       <p data-t="note"></p>
-      <a class="btn soft" href="#" data-t="open"></a>
+      <a class="btn soft" href="https://www.brainchild.studio/docs/works/pinch-install.md" data-doc data-t="open"></a>
       <i class="orb" aria-hidden="true"></i>
       <img class="peek" id="peek" src="a/img/face-wink.webp" alt="">
     </div>
@@ -828,7 +830,8 @@ header.nav .mk{width:34px;height:34px}
 <script>
 const T={
 n1:["Playground","놀이터"],n2:["Crew","친구들"],n3:["Editor","편집기"],
-open:["Open Pinch","Pinch 열기"],
+open:["Set up Pinch","Pinch 설치하기"],
+req:["Runs on your computer. You need Node, Blender, and Claude Code or Codex.","내 컴퓨터에서 돌아요. Node, Blender, Claude Code나 Codex가 필요해요."],
 f_line:["Soft 3D clay icons, made by AI and Blender","AI와 Blender로 빚는 말랑한 3D 아이콘"],
 chip:["Sentence <i>→</i> AI <i>→</i> Blender <i>→</i> clay icon <i>→</i> PNG","문장 <i>→</i> AI <i>→</i> Blender <i>→</i> 클레이 아이콘 <i>→</i> PNG"],
 h1:["AI talks to Blender.<br>Out pops <em>soft 3D.</em>","AI가 Blender로 빚는<br><em>말랑한 3D</em>"],
@@ -895,6 +898,7 @@ function setLang(l){
   lang=l;document.documentElement.lang=l;
   $$("[data-t]").forEach(e=>{const v=T[e.dataset.t];if(v)e.innerHTML=v[l==="ko"?1:0]});
   $$("[data-lang]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lang===l));
+  $$("[data-doc]").forEach(a=>a.href="https://www.brainchild.studio/docs/works/pinch-install"+(l==="ko"?".ko":"")+".md");
   $("#bubble").textContent=SAY[l][say%4];
   $("#cap").src="a/img/app-"+l+"/look.webp";
   $("#capAi").src="a/img/cap-ai-"+l+".webp";$("#capInbox").src="a/img/cap-inbox-"+l+".webp";$("#capHq").src=$("#capHq2").src="a/img/cap-hq-"+l+".webp";

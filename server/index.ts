@@ -77,7 +77,7 @@ const reviewDir = join(genDir, "review");
 const AGENT_VIEWS = ["front", "three", "side"];
 /** 새 아이콘은 하네스 빌더가 필요하다. HARNESS 가 없으면 이유를 알려 주고 멈춘다 */
 const harnessArgs = (): string[] => {
-  if (!HARNESS) throw new Error("HARNESS 환경변수가 필요해요. 하네스 레포 위치를 지정해 주세요 (예: HARNESS=/path/to/ai-design-harness pnpm bridge)");
+  if (!HARNESS) throw new Error("HARNESS 환경변수가 필요해요. Fettle 레포 위치를 지정해 주세요 (예: HARNESS=/path/to/fettle pnpm bridge)");
   return ["--harness", HARNESS];
 };
 
