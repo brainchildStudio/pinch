@@ -37,6 +37,9 @@ const list = (dir: string): { file: string; mtime: number; size: number }[] => {
   }
 };
 
+/** 변환 인자. 받은 .blend 속 스크립트는 자동 실행하지 않는다. --disable-autoexec 는 파일 경로보다 앞이어야 먹는다 */
+export const blendArgs = (blend: string, script: string, out: string): string[] => ["-b", "--disable-autoexec", blend, "--python", script, "--", out];
+
 /**
  * 화면에 보여 줄 3D 목록. 폴더 바로 아래 .glb 와, .blend 를 변환한 .converted/<이름>.glb.
  * 같은 이름이면 더 최근 것. 아직 쓰이는 중인 파일은 뺀다.

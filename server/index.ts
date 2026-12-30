@@ -20,7 +20,7 @@ import { defaultPresets, listPresets, readPreset } from "./presets.ts";
 import { DEFAULT_APP_PORT, guardRequest, originAllowed } from "./guard.ts";
 import { bestOf, drawSheets, finishRun, isRunId, modelRun, readRun, saveUpload, type Ctx } from "./sheetflow.ts";
 import { parseModelRequest, parseSheetRequest } from "../src/lib/sheet.ts";
-import { CONVERTED, defaultInbox, ensureInbox, pendingBlends, resolveInside, safeName, scanInbox, shortPath } from "./inbox.ts";
+import { blendArgs, CONVERTED, defaultInbox, ensureInbox, pendingBlends, resolveInside, safeName, scanInbox, shortPath } from "./inbox.ts";
 
 const PORT = Number(process.env.BRIDGE_PORT ?? 8787);
 /** 앱(화면)이 뜬 포트. 브리지가 믿는 Origin 은 이 포트의 localhost, 127.0.0.1 뿐이다 */
@@ -258,7 +258,7 @@ async function convertLoop() {
       if (converting.has(b.name) || (failedAt.get(b.name) ?? 0) >= b.mtime) continue;
       converting.add(b.name);
       const out = resolveInside(INBOX, CONVERTED, `${b.name}.glb`);
-      const r = await run(BLENDER, ["-b", b.path, "--python", join(root, "scripts/blend_to_glb.py"), "--", out], { timeoutMs: 240_000 });
+      const r = await run(BLENDER, blendArgs(b.path, join(root, "scripts/blend_to_glb.py"), out), { timeoutMs: 240_000 });
       converting.delete(b.name);
       if (r.code === 0 && r.stdout.includes("PINCHEXPORT")) convertErrors.delete(b.name);
       else {

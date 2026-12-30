@@ -18,10 +18,25 @@
 
 ## 실행
 
+`pnpm dev` 는 계속 떠 있으므로 터미널을 둘로 나눠 실행한다.
+
+터미널 1 (화면):
+
 ```bash
 pnpm install
 pnpm dev      # 화면 http://localhost:5173
-pnpm bridge   # AI 브리지 http://127.0.0.1:8787 (AI 패널을 쓸 때만)
+```
+
+터미널 2 (AI 브리지, AI 패널을 쓸 때만):
+
+```bash
+pnpm bridge   # AI 브리지 http://127.0.0.1:8787
+```
+
+새 아이콘까지 만들려면 터미널 2 에서 Fettle 레포 위치를 함께 준다.
+
+```bash
+HARNESS=/path/to/fettle pnpm bridge
 ```
 
 브리지는 로컬 `claude -p` 와 `codex exec` 를 띄운다. API 키는 쓰지 않는다. 시트 흐름과 새 아이콘은 Blender 헤드리스(`/opt/homebrew/bin/blender`)와 Fettle 빌더가 필요하다. bpy 직접 방식은 macOS `sandbox-exec` 안에서만 돈다(네트워크 막음, 쓰기는 작업 폴더 `.bridge/runs/<id>/work` 하나, 홈 폴더 읽기는 막고 레포 `scripts/`·하네스·그 작업 폴더만 열어 둠). 작업 기록과 스크립트는 `public/` 밖 `.bridge/runs/` 에 두고, 화면이 보는 그림과 glb 만 회차가 끝날 때 검사해 `public/models/generated/runs/` 로 복사한다.
